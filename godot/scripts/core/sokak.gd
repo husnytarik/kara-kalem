@@ -348,7 +348,7 @@ func kaydet(slot: String = "") -> void:
 		return
 	var yil: int = oyun.t / 172800
 	var meta := {"tarih": Time.get_datetime_string_from_system(false, true).substr(0, 16), "yil": 1920 + yil, "tip": oyun.un_k.tip()["ad"],
-		"nesil": int(oyun.aile.get("nesil", 1)), "para": int(oyun.temiz)}
+		"nesil": int(oyun.aile.get("nesil", 1)), "para": int(oyun.temiz), "oda": load("res://scripts/core/oda.gd").uret(oyun)}
 	f.store_var({"oyun": oyun.durum_al(), "oyuncu": oyuncu.global_position, "gorus": gorus.durum_al(), "surum": 2, "meta": meta}, true)
 	if slot != "oto":
 		KY.aktif = slot
