@@ -367,6 +367,7 @@ func yukle(slot: String = "") -> void:
 		oyun.kayit("Kayıt dosyası bozuk.", "bad")
 		return
 	oyun.durum_yukle(d["oyun"])
+	gruplar.hq_yenile()
 	oyuncu.global_position = d["oyuncu"]
 	oyuncu._yol = PackedVector3Array()
 	if d.has("gorus"):
@@ -391,6 +392,12 @@ func takip_ver(g: Dictionary) -> void:
 	takip_id = g["id"]
 	gruplar.takip_id = g["id"]
 	oyun.kayit("%s kovalanıyor." % g["ad"], "info")
+
+# Binaya yürü; varınca içeri girip paneli aç.
+func bina_git(i: int) -> void:
+	takip_birak()
+	oyuncu.git(harita.yerler[i]["pos"])
+	_gir_bina = i
 
 func takip_birak() -> void:
 	takip_id = 0
@@ -697,7 +704,7 @@ func _process(delta: float) -> void:
 	_gunes.shadow_enabled = uz < 260.0
 	_gunes.directional_shadow_max_distance = clampf(uz * 2.2, 120.0, 400.0)
 	# fare altındakini bulmak (1000 bina üstünde ışın testi) her karede değil, kısa aralıkla
-	_hover_sure -= delta
+	_hover_sure -= delta / Engine.time_scale if Engine.time_scale > 0.0 else 0.03   # duraklatılmışken de gerçek zamanla
 	if _hover_sure <= 0.0:
 		_hover_sure = 0.08
 		var k: Camera3D = kamera.kamera()
@@ -1315,6 +1322,16 @@ func _ekran_cek(arg: String) -> void:
 		elif p[1] == "ev":
 			oyuncu.gir(oyun._ev)
 			arayuz.bina_ac(oyun._ev)
+		elif p[1] == "dis":
+			arayuz.bina_ac(oyun._ev)
+		elif p[1] == "ekip":
+			oyun.temiz = 2000.0
+			for _q in 3:
+				oyun.adam_tut()
+			oyuncu.gir(97)
+			arayuz.bina_ac(97)
+			arayuz._is_sec = {"i": 97, "idx": 0, "ids": [oyun.adamlar[0]["id"]], "yak": "sert"}
+			arayuz._yenile(true)
 		elif p[1] == "bar":
 			oyun.temiz = 500.0
 			oyuncu.gir(97)

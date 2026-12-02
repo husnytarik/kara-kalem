@@ -3,7 +3,7 @@ extends Node3D
 # Sahibine göre renk değişir: oyuncu altın, aileler kendi renginde, sahipsiz soluk.
 
 const Tema := preload("res://scripts/ui/tema.gd")
-const SIMGE := {"oyuncu": "♛", "marchetti": "♛", "obrien": "☘", "tammany": "✦"}
+const SIMGE := {"oyuncu": "♛", "marchetti": "♛", "obrien": "☘", "tammany": "✦", "moran": "⚑", "genna": "✚", "tong": "☯"}
 
 var oyun: Node
 var harita: Node

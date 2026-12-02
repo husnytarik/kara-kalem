@@ -25,6 +25,13 @@ const TURLER := {
 		"ac": "İki çete arasındaki hesap bu gece görülecek; seninkiler öne çıkacak. Sokak savaşı."},
 }
 
+# Yaklaşım: işi nasıl yaptıracağın (şans / dosya / kazanç / süre / yara dengesi).
+const YAKLASIM := {
+	"sessiz": {"ad": "Sessiz", "pw": -0.04, "arama": 0.55, "para": 0.9, "sure": 1.35, "yara": 0.7, "ac": "Yavaş ve temiz: dosya az kabarır, kazanç biraz düşer, iş uzar."},
+	"normal": {"ad": "Dengeli", "pw": 0.0, "arama": 1.0, "para": 1.0, "sure": 1.0, "yara": 1.0, "ac": "Her şey olması gerektiği gibi."},
+	"sert": {"ad": "Sert", "pw": 0.08, "arama": 1.5, "para": 1.2, "sure": 0.8, "yara": 1.4, "ac": "Gürültülü ve hızlı: şans ve kazanç artar; dosya kabarır, yara riski yükselir."},
+}
+
 const HEDEFLER := ["Hoffman", "Kowalski", "Brennan", "Moretti", "Lazar", "O'Dell", "Petrov", "Cohen", "Russo", "Hanlon", "Sullivan", "Bianchi", "Novak", "Grady"]
 const ISVEREN := ["Bardaki bir tanıdık", "Sessiz bir adam", "Tefeci çevresinden biri", "Bir tüccar", "Eski bir dost", "Gölgeden biri"]
 
@@ -137,13 +144,27 @@ func pusu_bekle(bina: int) -> Dictionary:
 	oyun.kayit("Pusu ters gitti: hedef seni fark etti, yaralı kaçtın.", "bad")
 	return oyun.hata("Pusu ters gitti. Yaralandın, dosya kabardı.")
 
+# Seçilen ekip ve yaklaşımla başarı şansı (arayüz tahmini ve çözüm aynı formülü kullanır).
+func pw_hesapla(j: Dictionary, ekip: Array, yak: String) -> float:
+	if ekip.is_empty():
+		return 0.0
+	var T: Dictionary = TURLER[j["id"]]
+	var toplam := 0.0
+	var silah_b := 0.0
+	for a in ekip:
+		toplam += oyun.beceri(a)
+		silah_b += {"yumruk": 0.0, "bicak": 0.03, "tabanca": 0.06, "pompali": 0.1, "tommy": 0.12}.get(a.get("silah", "yumruk"), 0.0)
+	var ort: float = toplam / ekip.size()
+	var b: Dictionary = oyun.bolge[j["bid"]]
+	return clampf(0.4 + (ort - j["zor"]) / 55.0 + silah_b / ekip.size() + 0.08 * (ekip.size() - T["kisi"]) + 0.0015 * b["tan"] + YAKLASIM[yak]["pw"], 0.08, 0.95) * oyun.kis_k.form()
+
 # En becerikli boşta adamlar
 func _ekip(kisi: int) -> Array:
 	var bos: Array = oyun.bos_adamlar()
 	bos.sort_custom(func(a, b): return oyun.beceri(a) > oyun.beceri(b))
 	return bos.slice(0, kisi)
 
-func kabul(i: int, idx: int) -> Dictionary:
+func kabul(i: int, idx: int, secili: Array = [], yak: String = "normal") -> Dictionary:
 	var l: Array = liste(i)
 	if idx < 0 or idx >= l.size():
 		return oyun.hata("Bu teklif artık yok.")
@@ -152,7 +173,11 @@ func kabul(i: int, idx: int) -> Dictionary:
 	var bos: Array = oyun.bos_adamlar()
 	if bos.size() < T["kisi"]:
 		return oyun.hata("Bu iş için %d boşta adam lazım (şu an %d)." % [T["kisi"], bos.size()])
-	var ekip := _ekip(T["kisi"])
+	var ekip: Array = _ekip(T["kisi"])
+	if not secili.is_empty():
+		ekip = bos.filter(func(a): return secili.has(a["id"]))
+		if ekip.size() < T["kisi"] or ekip.size() > T["kisi"] + 2:
+			return oyun.hata("Bu iş için %d–%d adam seçmelisin." % [T["kisi"], T["kisi"] + 2])
 	var ids: Array = []
 	var adlar: Array = []
 	for a in ekip:
@@ -161,7 +186,7 @@ func kabul(i: int, idx: int) -> Dictionary:
 		adlar.append(a["ad"])
 	l.remove_at(idx)
 	oyun.gorevler.append({"adam": ids[0], "adamlar": ids, "hedef": -1, "gorev": "sozlesme", "is": j, "basla": oyun.t, "yol": 0,
-		"bitis": oyun.t + T["sure"], "yolu": PackedVector3Array()})
+		"bitis": oyun.t + int(T["sure"] * YAKLASIM[yak]["sure"]), "yak": yak, "yolu": PackedVector3Array()})
 	oyun.kayit("%s işi: %s yola çıktı (%s)." % [T["ad"], ", ".join(adlar), baslik(j)], "info")
 	oyun.degisti.emit()
 	return oyun.tamam("İş verildi: %s." % ", ".join(adlar))
@@ -184,10 +209,12 @@ func coz(g: Dictionary) -> void:
 		silah_b += {"yumruk": 0.0, "bicak": 0.03, "tabanca": 0.06, "pompali": 0.1, "tommy": 0.12}.get(a.get("silah", "yumruk"), 0.0)
 	var ort: float = toplam / ekip.size()
 	var b: Dictionary = oyun.bolge[j["bid"]]
-	var pw: float = clampf(0.4 + (ort - j["zor"]) / 55.0 + silah_b / ekip.size() + 0.08 * (ekip.size() - T["kisi"]) + 0.0015 * b["tan"], 0.08, 0.95) * oyun.kis_k.form()
+	var yak: String = g.get("yak", "normal")
+	var Y: Dictionary = YAKLASIM[yak]
+	var pw: float = pw_hesapla(j, ekip, yak)
 	var ok: bool = oyun.rng.randf() < pw
 	var ad: String = T["ad"]
-	var arama_c: float = oyun.yol_k.arama_carpan()
+	var arama_c: float = oyun.yol_k.arama_carpan() * Y["arama"]
 	var yazi := ""
 	var bulas: Dictionary = {"borc": ["tifus", 0.05], "dovdur": ["ates", 0.08], "yangin": ["zaturre", 0.15], "baskin": ["tifus", 0.1], "catisma": ["ates", 0.12], "soygun": ["grip", 0.05], "kurye": ["grip", 0.03]}
 	if bulas.has(j["id"]):
@@ -195,7 +222,7 @@ func coz(g: Dictionary) -> void:
 	for a in ekip:
 		a["gorev"] = ""
 	if ok:
-		var para: float = j["para"]
+		var para: float = roundf(j["para"] * Y["para"])
 		oyun.kirli += para
 		oyun.arama = minf(100.0, oyun.arama + T["arama"] * 0.6 * arama_c)
 		b["tan"] = clampf(b["tan"] + T["tan"], 0.0, 100.0)
@@ -212,10 +239,11 @@ func coz(g: Dictionary) -> void:
 				oyun.adamlar.erase(a)
 				ekip.erase(a)
 				yazi += " %s hayatını kaybetti." % a["ad"]
-			elif r < 0.12 + 0.05 * T["tier"]:
+			elif r < (0.12 + 0.05 * T["tier"]) * Y["yara"]:
 				oyun.yarala(a, 1 + oyun.rng.randi() % 3)
 				yazi += " %s yaralandı." % a["ad"]
-		oyun.kayit("%s tamam (%s): %s kazandın.%s" % [ad, j["hedef"], oyun.para(para), yazi], "good")
+		_s()["rapor"] = "%s tamam (%s, %s): %s kazandın.%s" % [ad, j["hedef"], Y["ad"].to_lower(), oyun.para(para), yazi]
+		oyun.kayit(_s()["rapor"], "good")
 	else:
 		oyun.arama = minf(100.0, oyun.arama + T["arama"] * 0.6 * 1.5 * arama_c)
 		_s()["bozulan"] += 1
@@ -225,7 +253,7 @@ func coz(g: Dictionary) -> void:
 				oyun.adamlar.erase(a)
 				ekip.erase(a)
 				yazi += " %s dönmedi." % a["ad"]
-			elif r2 < 0.35 + 0.1 * T["tier"]:
+			elif r2 < (0.35 + 0.1 * T["tier"]) * Y["yara"]:
 				if oyun.rng.randf() < 0.5:
 					oyun.yarala(a, 1 + oyun.rng.randi() % 3)
 					yazi += " %s yaralandı." % a["ad"]
@@ -233,4 +261,5 @@ func coz(g: Dictionary) -> void:
 					a["gorev"] = "tutuklu"
 					oyun.gorevler.append({"adam": a["id"], "hedef": -1, "gorev": "tutuklu", "basla": oyun.t, "yol": 0, "bitis": oyun.t + 3 * oyun.DAY, "yolu": PackedVector3Array()})
 					yazi += " %s karakola düştü." % a["ad"]
-		oyun.kayit("%s ters gitti (%s): para yok, dosya kabardı.%s" % [ad, j["hedef"], yazi], "bad")
+		_s()["rapor"] = "%s ters gitti (%s, %s): para yok, dosya kabardı.%s" % [ad, j["hedef"], Y["ad"].to_lower(), yazi]
+		oyun.kayit(_s()["rapor"], "bad")

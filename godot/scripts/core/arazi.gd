@@ -8,9 +8,9 @@ extends Node3D
 
 @export_file("*.png") var yukseklik_yolu := "res://assets/environment/terrain/yukseklik.png"
 @export_file("*.png") var renk_yolu := "res://assets/environment/terrain/renk.png"
-@export var x0 := -364.0           # arazinin sol-üst köşesi (metre)
+@export var x0 := -668.0           # arazinin sol-üst köşesi (metre)
 @export var z0 := -516.0
-@export var genislik := 728.0
+@export var genislik := 1336.0
 @export var derinlik := 1188.0
 @export var min_h := -4.0
 @export var max_h := 18.0

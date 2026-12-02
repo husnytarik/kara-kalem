@@ -16,7 +16,7 @@ const Sakinler := preload("res://scripts/core/sakinler.gd")
 const Cubuk := preload("res://scripts/core/cubuk.gd")
 const SIVIL_AD := ["Esnaf", "İşçiler", "Pazarcılar", "Denizciler", "Komşular", "Yolcular", "Çocuklar", "Tüccar"]
 const POLIS_AD := ["Devriye", "Karakol Ekibi", "Bekçiler"]
-const KARARGAH := {"marchetti": "Marchetti Family", "obrien": "Murphy's Tavern", "tammany": "City Hall"}
+const KARARGAH := {"marchetti": "Marchetti Family", "obrien": "Murphy's Tavern", "tammany": "City Hall", "moran": "North Side Garage", "genna": "Genna Olive Oil Co.", "tong": "Hip Sing Tong"}
 const TEHLIKE := 85.0      # karargâhın bu yarıçapında nöbetçiler seni görür görmez üstüne gelir (m)
 const HIZ := {"polis": 7.0, "rakip": 6.5, "sivil": 4.0}
 
@@ -44,12 +44,9 @@ func kur(h: Node3D, o: Node, p: Node3D) -> void:
 		for _b in 2:
 			_bekci_ekle(id)
 	for f in KARARGAH:
-		for i in harita.yerler.size():
-			if harita.yerler[i]["ad"] == KARARGAH[f]:
-				_hq[f] = harita.yerler[i]["pos"]
-				for k in 3:
-					_nobet_ekle(f, harita.yerler[i]["bolge"], k)
-				break
+		_hq[f] = _hq_bul(f)
+		for k in 3:
+			_nobet_ekle(f, oyun.hqb[f], k)
 	for k in 5:
 		_meydan_ekle(k)
 	for sk in Sakinler.LISTE + Sakinler.GIZLI:   # isimli, rutinli şehir sakinleri (+ gizli olanlar)
@@ -74,6 +71,28 @@ func _polis_ekle(ev: String) -> void:
 	var n: int = 3 + oyun.bolge[ev]["servet"] / 2 + rng.randi() % 2
 	var ad := "%s %s" % [harita.bolgeler[ev]["ad"], POLIS_AD[rng.randi() % POLIS_AD.size()]]
 	_yeni("polis", "polis", ad, n, ev)
+
+# Ailenin bu oyundaki karargâhı: kendi mahallesindeki özel bina (yoksa ilk bina).
+func _hq_bul(f: String) -> Vector3:
+	var yerler: Array = _bolge_yerleri(oyun.hqb[f])
+	for i in yerler:
+		if harita.yerler[i]["ozel"]:
+			return harita.yerler[i]["pos"]
+	return harita.yerler[yerler[0]]["pos"]
+
+# Kayıt yüklenince karargâhlar ve nöbetçiler kayıttaki mahallelere taşınır.
+func hq_yenile() -> void:
+	var sayac := {}
+	for f in KARARGAH:
+		_hq[f] = _hq_bul(f)
+		sayac[f] = 0
+	for g in liste:
+		if g.has("nobet"):
+			var f: String = g["nobet"]
+			g["ev"] = oyun.hqb[f]
+			g["pos"] = (_hq[f] as Vector3) + Vector3(cos(TAU * sayac[f] / 3.0), 0, sin(TAU * sayac[f] / 3.0)) * 22.0
+			g["yol"] = PackedVector3Array()
+			sayac[f] += 1
 
 # Karargâh nöbetçileri: kalabalık, karargâhın çevresinde dolaşır, bölgeye giren herkesin üstüne gelir.
 func _nobet_ekle(f: String, ev: String, k: int) -> void:

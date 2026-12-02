@@ -264,6 +264,9 @@ func savas_verisi(g: Dictionary, ceza: float) -> Dictionary:
 			match g["fak"]:
 				"marchetti": havuz = ["tommy", "tabanca", "tabanca", "bicak"]
 				"obrien": havuz = ["yumruk", "bicak", "tabanca", "tabanca", "pompali"]
+				"moran": havuz = ["tommy", "pompali", "tabanca", "tabanca"]
+				"genna": havuz = ["pompali", "tabanca", "tabanca", "bicak"]
+				"tong": havuz = ["bicak", "bicak", "tabanca"]
 				_: havuz = ["tabanca"]
 	var n: int = mini(g["kisi"], 10)
 	var lu: Dictionary = oyun.uye(g["lider"]) if g.has("lider") else {}

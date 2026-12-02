@@ -24,12 +24,18 @@ const FAK := {
 	"marchetti": {"ad": "Marchetti Family", "renk": Color("c2506b"), "saldirgan": 1.0},
 	"obrien": {"ad": "O'Brien Çetesi", "renk": Color("58a866"), "saldirgan": 1.25},
 	"tammany": {"ad": "Belediye Makinesi", "renk": Color("5f8fc4"), "saldirgan": 0.35},
+	"moran": {"ad": "Moran Çetesi", "renk": Color("9a7ad0"), "saldirgan": 1.15},
+	"genna": {"ad": "Genna Kardeşler", "renk": Color("d4743a"), "saldirgan": 1.2},
+	"tong": {"ad": "Hip Sing Tong", "renk": Color("3fb6b0"), "saldirgan": 0.8},
 }
-const NPC := ["marchetti", "obrien", "tammany"]
+const NPC := ["marchetti", "obrien", "tammany", "moran", "genna", "tong"]
 const KOMSU := {
-	"hilltop": ["downtown", "southside"], "downtown": ["hilltop", "eastside"],
-	"southside": ["hilltop", "eastside", "flats"], "eastside": ["downtown", "southside", "flats"],
-	"flats": ["southside", "eastside", "docks"], "docks": ["flats"],
+	"hilltop": ["downtown", "southside", "goldcoast"], "downtown": ["hilltop", "eastside", "chinatown"],
+	"southside": ["hilltop", "eastside", "flats", "littleitaly"], "eastside": ["downtown", "southside", "flats", "pilsen"],
+	"flats": ["southside", "eastside", "docks", "stockyards", "bridgeport"], "docks": ["flats", "stockyards", "bridgeport"],
+	"goldcoast": ["hilltop", "littleitaly"], "littleitaly": ["goldcoast", "southside", "stockyards"],
+	"stockyards": ["littleitaly", "flats", "docks"], "chinatown": ["downtown", "pilsen"],
+	"pilsen": ["chinatown", "eastside", "bridgeport"], "bridgeport": ["pilsen", "flats", "docks"],
 }
 const ACIKLAMA := {
 	"hilltop": "Villalar, bankerler ve siyasetçiler. Para burada konuşur, ses çıkarmaz.",
@@ -38,6 +44,12 @@ const ACIKLAMA := {
 	"eastside": "Göçmen mahalleleri, pazar yerleri, kalabalık apartmanlar.",
 	"flats": "Demiryolu, depo ve atölyeler. Kimse ne yüklendiğini sormaz.",
 	"docks": "Liman. Kaçakçılık, işçi sendikaları ve yarısı Marchetti'nin olan ambarlar.",
+	"goldcoast": "Göl kıyısı konakları, kulüpler ve lüks oteller. Moran Çetesi'nin kuzey yakası; zenginler sessiz, kapıcılar sessizden de sessiz.",
+	"littleitaly": "Dar sokaklar, zeytinyağı fabrikaları ve kilise çanları. Genna Kardeşler'in sözü burada kanundur.",
+	"stockyards": "Mezbahalar, hayvan pazarı ve ağır sanayi. Koku ağır, işçiler sert, kimse yabancıya güvenmez.",
+	"chinatown": "Çay evleri, çamaşırhaneler ve kapalı kapılar. Hip Sing Tong'un gözü her sokakta.",
+	"pilsen": "Bohemya göçmenlerinin mahallesi: bira, kilise, kalabalık kiralık odalar.",
+	"bridgeport": "Kanal kıyısı depoları ve demiryolu hatları. Herkesin payı var, kimsenin tam sahibi yok.",
 }
 const KARAKTER := {
 	"hilltop": {"sev": 0.8, "kor": 0.5, "ac": "Çekingen ve kibar: ziyafetle yumuşar; gözdağına polis çağırır."},
@@ -46,6 +58,12 @@ const KARAKTER := {
 	"eastside": {"sev": 1.1, "kor": 0.9, "ac": "Kalabalık ve kapalı: yardım edeni unutmaz, sindireni de."},
 	"flats": {"sev": 0.8, "kor": 1.2, "ac": "Sert işçi mahallesi: haraç korkuyla ödenir."},
 	"docks": {"sev": 0.6, "kor": 1.5, "ac": "Sendika ve kaçakçı limanı: yalnızca güçlüyü dinler."},
+	"goldcoast": {"sev": 0.8, "kor": 0.6, "ac": "Zengin ve çekingen: korkuya polisle, sevgiye şüpheyle karşılık verir."},
+	"littleitaly": {"sev": 1.3, "kor": 0.8, "ac": "Sıkı aile bağları: dostluk kolay kazanılmaz ama bir kez kazanılırsa bırakılmaz."},
+	"stockyards": {"sev": 0.7, "kor": 1.3, "ac": "Yorgun, yoksul işçiler: ekmek verene minnet, sopa gösterene boyun eğer."},
+	"chinatown": {"sev": 1.0, "kor": 0.7, "ac": "Kapalı topluluk: önce saygı, sonra güven; gözdağı ters teper."},
+	"pilsen": {"sev": 1.2, "kor": 0.9, "ac": "Kalabalık ve dayanışmacı: yardım edeni unutmaz."},
+	"bridgeport": {"sev": 0.9, "kor": 1.2, "ac": "Sendikacı ve demiryolcu: parayı ve gücü anlar."},
 }
 const B0 := {
 	"hilltop": {"inf": {"tammany": 70.0, "marchetti": 10.0}, "servet": 4, "ilerleme": 40.0, "huzur": 80.0, "tan": 3.0, "sev": 15.0, "kor": 5.0},
@@ -54,6 +72,12 @@ const B0 := {
 	"eastside": {"inf": {"obrien": 60.0, "marchetti": 15.0}, "servet": 3, "ilerleme": 50.0, "huzur": 65.0, "tan": 12.0, "sev": 40.0, "kor": 15.0},
 	"flats": {"inf": {"marchetti": 65.0, "obrien": 10.0}, "servet": 3, "ilerleme": 10.0, "huzur": 70.0, "tan": 6.0, "sev": 30.0, "kor": 25.0},
 	"docks": {"inf": {"marchetti": 45.0, "tammany": 20.0, "obrien": 10.0}, "servet": 4, "ilerleme": 60.0, "huzur": 60.0, "tan": 6.0, "sev": 20.0, "kor": 40.0},
+	"goldcoast": {"inf": {"moran": 60.0, "tammany": 20.0}, "servet": 4, "ilerleme": 45.0, "huzur": 75.0, "tan": 3.0, "sev": 15.0, "kor": 8.0},
+	"littleitaly": {"inf": {"genna": 62.0, "marchetti": 12.0}, "servet": 3, "ilerleme": 25.0, "huzur": 65.0, "tan": 6.0, "sev": 30.0, "kor": 20.0},
+	"stockyards": {"inf": {"obrien": 25.0, "moran": 22.0, "genna": 12.0}, "servet": 3, "ilerleme": 15.0, "huzur": 55.0, "tan": 4.0, "sev": 25.0, "kor": 30.0},
+	"chinatown": {"inf": {"tong": 68.0}, "servet": 3, "ilerleme": 30.0, "huzur": 70.0, "tan": 4.0, "sev": 25.0, "kor": 15.0},
+	"pilsen": {"inf": {"tong": 28.0, "obrien": 22.0, "tammany": 12.0}, "servet": 2, "ilerleme": 25.0, "huzur": 60.0, "tan": 8.0, "sev": 45.0, "kor": 12.0},
+	"bridgeport": {"inf": {"marchetti": 25.0, "tong": 22.0, "genna": 15.0}, "servet": 3, "ilerleme": 20.0, "huzur": 55.0, "tan": 5.0, "sev": 30.0, "kor": 28.0},
 }
 const TURLER := {
 	"esnaf": {"ad": "Esnaf", "gelir": 14, "direnc": 3, "fiyat": 700},
@@ -104,6 +128,9 @@ const RUTBE := {
 	"marchetti": {"don": "Don", "ikinci": "Underboss", "danisman": "Consigliere", "kaptan": "Capo", "asker": "Soldato"},
 	"obrien": {"don": "Patron", "ikinci": "Sağ Kol", "danisman": "Muhasebeci", "kaptan": "Kaptan", "asker": "Külhanbeyi"},
 	"tammany": {"don": "Başkan", "ikinci": "Meclis Üyesi", "danisman": "Avukat", "kaptan": "Mahalle Temsilcisi", "asker": "Yardakçı"},
+	"moran": {"don": "Elebaşı", "ikinci": "Sağ Kol", "danisman": "Hesapçı", "kaptan": "Kolbaşı", "asker": "Tetikçi"},
+	"genna": {"don": "Padrone", "ikinci": "Kardeş", "danisman": "Danışman", "kaptan": "Capo", "asker": "Soldato"},
+	"tong": {"don": "Ejder Baş", "ikinci": "Kızıl Sopa", "danisman": "Hekim", "kaptan": "Kolbaşı", "asker": "Mürit"},
 }
 # Savaştaki güç: hp, silah havuzu, nişan başarısı
 const RUTBE_GUC := {
@@ -117,12 +144,18 @@ const ADLAR := {
 	"marchetti": [["Vito", "Carlo", "Sal", "Enzo", "Paulie", "Gino", "Rocco", "Nico"], ["Marchetti", "Bruno", "Gallo", "Rizzo", "Conti", "Moretti", "Fontana", "Greco"]],
 	"obrien": [["Seamus", "Declan", "Finn", "Patrick", "Liam", "Colm", "Brendan", "Rory"], ["O'Brien", "Doyle", "Keane", "Murphy", "Quinn", "Walsh", "Byrne", "Kelly"]],
 	"tammany": [["Walter", "Harold", "Edmund", "Clarence", "Arthur", "Chester", "Lloyd", "Percy"], ["Whitcomb", "Hargrove", "Pembroke", "Ashworth", "Sterling", "Vandermeer", "Crane", "Talbot"]],
+	"moran": [["Dennis", "Francis", "Walter", "Owen", "Willie", "Peter", "James", "Eddie"], ["Moran", "Kane", "Reilly", "Sheehan", "Drake", "Banner", "Cullen", "Rourke"]],
+	"genna": [["Salvo", "Mimi", "Ciro", "Nunzio", "Turi", "Aldo", "Santo", "Pino"], ["Genna", "Russo", "Lupo", "Sarno", "Pagano", "Bianchi", "Ferrara", "Costa"]],
+	"tong": [["Tai", "Jun", "Wei", "Lin", "Hao", "Yat", "Sing", "Bo"], ["Wong", "Lee", "Chen", "Fong", "Lim", "Ho", "Mak", "Cheung"]],
 }
 # Sabit isimli kadro (KARAKTERLER.md): ilk atamalar buradan; kadro tükenirse rastgele isim.
 const KADRO := {
 	"marchetti": {"don": ["Vito Marchetti"], "ikinci": ["Carlo Bruno"], "danisman": ["Enzo Conti"], "kaptan": ["Rocco Rizzo", "Paulie Gallo", "Gino Fontana", "Nico Greco"]},
 	"obrien": {"don": ["Seamus O'Brien"], "ikinci": ["Declan Doyle"], "danisman": ["Finn Keane"], "kaptan": ["Colm Quinn", "Brendan Byrne", "Rory Kelly", "Liam Walsh"]},
 	"tammany": {"don": ["Harold Pembroke"], "ikinci": ["Edmund Ashworth"], "danisman": ["Arthur Sterling"], "kaptan": ["Clarence Vandermeer", "Chester Crane", "Lloyd Talbot", "Percy Whitcomb"]},
+	"moran": {"don": ["Dennis Moran"], "ikinci": ["Francis Kane"], "danisman": ["Walter Reilly"], "kaptan": ["Owen Sheehan", "Willie Drake", "Peter Banner", "James Cullen"]},
+	"genna": {"don": ["Salvo Genna"], "ikinci": ["Mimi Russo"], "danisman": ["Ciro Lupo"], "kaptan": ["Nunzio Sarno", "Turi Pagano", "Aldo Bianchi", "Santo Ferrara"]},
+	"tong": {"don": ["Wong Tai"], "ikinci": ["Lee Jun"], "danisman": ["Chen Wei"], "kaptan": ["Fong Lin", "Lim Hao", "Ho Yat", "Mak Sing"]},
 }
 const ISIMLER := ["Vinnie", "Moe", "Sully", "Bugsy", "Lenny", "Sal", "Dutch", "Frankie", "Mickey", "Nate", "Ray", "Hank", "Joey", "Tommy", "Lou", "Abe"]
 
@@ -132,7 +165,7 @@ var t := 9 * 60                       # oyun dakikası (gün 0, 09:00)
 var temiz := 1500.0
 var kirli := 0.0
 var bolge := {}                       # id -> durum
-var ofke := {"marchetti": 0.0, "obrien": 0.0, "tammany": 0.0}
+var ofke := {"marchetti": 0.0, "obrien": 0.0, "tammany": 0.0, "moran": 0.0, "genna": 0.0, "tong": 0.0}
 var adamlar: Array[Dictionary] = []   # {id, ad, yumruk, bicak, zeka, gorev}
 var gorevler: Array[Dictionary] = []  # {adam, hedef, gorev, basla, yol, bitis, yolu}
 var isy := {}                         # bina indeksi -> {tur, sahip, haracli, birikim, korumaBitis}
@@ -157,7 +190,7 @@ var _uid := 0
 var _pid := 0
 var ziyaret := {}   # bina -> gelen/gidenler günlüğü (görüş altındayken tutulur)
 var gozlem := {}    # bina -> {t, n}: son gözlenen kişi sayısı
-var muhbir := {"marchetti": 0, "obrien": 0, "tammany": 0}   # aile içi muhbir ağı seviyesi (0-3)
+var muhbir := {"marchetti": 0, "obrien": 0, "tammany": 0, "moran": 0, "genna": 0, "tong": 0}   # aile içi muhbir ağı seviyesi (0-3)
 var ajan_sogutma := {}   # aile -> bu zamana kadar yeni sızma denemesi yok
 var isl: RefCounted
 var zafer: RefCounted
@@ -191,6 +224,8 @@ var kis: Dictionary = {}        # kişisel durum: açlık/yorgunluk/stres/sıkı
 var kis_k: RefCounted
 var gaz_k: RefCounted
 var gaz: Dictionary = {}
+var koz_k: RefCounted
+var koz: Dictionary = {"sirlar": [], "seq": 1, "arastir": [], "kalkan": {}}
 var pazar: Dictionary = {}      # adam bulma mekânlarının günlük adayları (pazar.gd)
 var pazar_k: RefCounted
 var isler: Dictionary = {}     # kirli işler: günlük teklif tahtası ve sayaçlar (isler.gd)
@@ -205,6 +240,34 @@ var sabika_k: RefCounted
 var miras_k: RefCounted
 var mir: Dictionary = {}          # Dedenin Mirası durumu (miras.gd)
 var _kesir := 0.0
+var hqb := {}   # aile -> karargâh mahallesi (her yeni oyunda karışır)
+
+# Her yeni oyunda aileler farklı mahallelere yerleşir: kimin nerede güçlü olduğu değişir.
+# Oyuncunun başladığı Southside sabit kalır.
+func _dunyayi_karistir() -> void:
+	var r := RandomNumberGenerator.new()
+	r.randomize()
+	var ids: Array = []
+	for id in B0:
+		if id != "southside":
+			ids.append(id)
+	for i in range(ids.size() - 1, 0, -1):
+		var j := r.randi() % (i + 1)
+		var tmp = ids[i]
+		ids[i] = ids[j]
+		ids[j] = tmp
+	hqb.clear()
+	for id in ids:
+		bolge[id]["inf"] = {}
+	for k in NPC.size():
+		hqb[NPC[k]] = ids[k]
+		bolge[ids[k]]["inf"][NPC[k]] = snappedf(r.randf_range(55.0, 70.0), 1.0)
+	for id in ids:
+		var n := 1 if bolge[id]["inf"].size() > 0 else 3
+		for _q in n:
+			var f: String = NPC[r.randi() % NPC.size()]
+			if not bolge[id]["inf"].has(f):
+				bolge[id]["inf"][f] = snappedf(r.randf_range(8.0, 28.0), 1.0)
 
 func kur(h: Node3D) -> void:
 	harita = h
@@ -216,6 +279,7 @@ func kur(h: Node3D) -> void:
 		b["sonIs"] = {}
 		b["yatirimAy"] = -99
 		bolge[id] = b
+	_dunyayi_karistir()
 	for i in harita.yerler.size():
 		var y: Dictionary = harita.yerler[i]
 		if y["ad"] == "Home":
@@ -242,6 +306,7 @@ func kur(h: Node3D) -> void:
 	akl = aklama_k.yeni()
 	gerginlik = load("res://scripts/core/gerginlik.gd").new(self)
 	rakip_k = load("res://scripts/core/rakip.gd").new(self)
+	koz_k = load("res://scripts/core/koz.gd").new(self)
 	polis = load("res://scripts/core/polis.gd").new(self)
 	sabika_k = load("res://scripts/core/sabika.gd").new(self)
 	miras_k = load("res://scripts/core/miras.gd").new(self)
@@ -1360,13 +1425,15 @@ func _saat() -> void:
 # ---------- kayıt / yükleme ----------
 func durum_al() -> Dictionary:
 	return {"t": t, "temiz": temiz, "kirli": kirli, "bolge": bolge, "ofke": ofke, "adamlar": adamlar, "gorevler": gorevler,
-		"isy": isy, "arama": arama, "oyuncu_silah": oyuncu_silah, "defter": defter, "sayac": _sayac, "uyeler": uyeler, "uid": _uid, "pid": _pid, "ziyaret": ziyaret, "gozlem": gozlem, "muhbir": muhbir, "ajan_sogutma": ajan_sogutma, "profil": profil, "vardiya": vardiya, "kira_borc": kira_borc, "ev": _ev, "zf": zf, "son": son, "arac": arac, "mes": mes, "borc": borc, "akl": akl, "pol": pol, "gerg": gerg, "fk": fk, "yol": yol, "kis": kis, "pazar": pazar, "isler": isler, "kara": kara, "sil": sil, "yet": yet, "aile": aile, "un": un, "nuf": nuf, "kotu": kotu, "kaz": kaz, "mir": mir, "acilis": acilis, "gaz": gaz}
+		"isy": isy, "arama": arama, "oyuncu_silah": oyuncu_silah, "defter": defter, "sayac": _sayac, "uyeler": uyeler, "uid": _uid, "pid": _pid, "ziyaret": ziyaret, "gozlem": gozlem, "muhbir": muhbir, "ajan_sogutma": ajan_sogutma, "profil": profil, "vardiya": vardiya, "kira_borc": kira_borc, "ev": _ev, "zf": zf, "son": son, "arac": arac, "mes": mes, "borc": borc, "akl": akl, "pol": pol, "gerg": gerg, "fk": fk, "yol": yol, "kis": kis, "pazar": pazar, "isler": isler, "kara": kara, "sil": sil, "yet": yet, "aile": aile, "un": un, "nuf": nuf, "kotu": kotu, "kaz": kaz, "hqb": hqb, "koz": koz, "mir": mir, "acilis": acilis, "gaz": gaz}
 
 func durum_yukle(d: Dictionary) -> void:
 	t = d["t"]
 	temiz = d["temiz"]
 	kirli = d["kirli"]
 	bolge = d["bolge"]
+	hqb = d.get("hqb", hqb)
+	koz = d.get("koz", koz_k.yeni())
 	ofke = d["ofke"]
 	adamlar.assign(d["adamlar"])
 	gorevler.assign(d["gorevler"])
@@ -1483,6 +1550,7 @@ func _gun() -> void:
 	yet_k.gun()
 	un_k.gun()
 	kisi_k.gun()
+	koz_k.gun()
 	kaz_k.gun()
 	nuf_k.gun()
 	sil_k.gun()
@@ -1552,6 +1620,7 @@ func _ay() -> void:
 	borc_k.ay()
 	gerginlik.ay()
 	rakip_k.ay()
+	koz_k.ay()
 	miras_k.ay()
 	_ilan_ay()
 	var kira: float = ozet.get("kira", 0)

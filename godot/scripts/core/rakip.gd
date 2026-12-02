@@ -66,6 +66,9 @@ func ay() -> void:
 		for j in range(i + 1, oyun.NPC.size()):
 			_catisma(oyun.NPC[i], oyun.NPC[j])
 	for f in oyun.NPC:
+		_genislet(f)
+		_sokak_hayati(f)
+		_baski(f)
 		_dogal(f)
 		_sadakat(f)
 		_ihanet(f)
@@ -98,8 +101,8 @@ func _catisma(a: String, b: String) -> void:
 	var ka: float = kuvvet(a) * (0.7 + oyun.rng.randf() * 0.6)
 	var kb: float = kuvvet(b) * (0.7 + oyun.rng.randf() * 0.6)
 	var pa: float = ka / maxf(0.1, ka + kb)
-	var la := _kayip(a, int(round((1.0 - pa) * 4.0 * oyun.rng.randf())), 1.0 - pa)
-	var lb := _kayip(b, int(round(pa * 4.0 * oyun.rng.randf())), pa)
+	var la := _kayip(a, int(round((1.0 - pa) * 7.0 * oyun.rng.randf())), 1.0 - pa)
+	var lb := _kayip(b, int(round(pa * 7.0 * oyun.rng.randf())), pa)
 	if la + lb > 0:
 		oyun.kayit("Savaş: %s %d, %s %d adam kaybetti." % [_ad(a), la, _ad(b), lb], "info")
 
@@ -271,15 +274,15 @@ func _baris_ve_savas() -> void:
 	for f in oyun.NPC:
 		var d: Dictionary = fk(f)
 		var don: Array = uyeler(f, "don")
-		if don.is_empty() or d["moral"] < 60.0 or d["kasa"] < 600.0 or don[0]["hirs"] < 65.0:
+		if don.is_empty() or d["moral"] < 40.0 or d["kasa"] < 200.0 or don[0]["hirs"] < 40.0:
 			continue
 		var hedef := ""
 		var en := 1e9
 		for g in oyun.NPC:
-			if g != f and not oyun.gerginlik.savasta(f, g) and kuvvet(g) < en:
+			if g != f and not oyun.gerginlik.savasta(f, g) and kuvvet(g) < en and _komsu_mu(f, g):
 				en = kuvvet(g)
 				hedef = g
-		if hedef != "" and oyun.rng.randf() < 0.05:
+		if hedef != "" and oyun.rng.randf() < 0.2:
 			oyun.gerginlik.ekle(f, hedef, 99.0, "%s'in genişleme hırsı" % _ad(f))
 
 # ---------- oyuncu ile barış ----------
@@ -374,3 +377,113 @@ func sonraki_gun(i: int) -> int:
 	if d == 0 and saat >= TUR_SAAT[1]:
 		d = TUR_GUN
 	return d
+
+# ---------- aktif ailer: genişleme, sokak hayatı, oyuncuya baskı ----------
+func _komsu_mu(a: String, b: String) -> bool:
+	for id in oyun.bolge:
+		if oyun.hakim_of(id) == b:
+			for n in oyun.KOMSU[id]:
+				if oyun.hakim_of(n) == a:
+					return true
+	return false
+
+# Güçlü, kasası dolu aile komşu mahallelerde sürekli nüfuz kazanır; zayıfın mahallesini kemirir.
+func _genislet(f: String) -> void:
+	var d: Dictionary = fk(f)
+	if d["kasa"] < 150.0 or d["moral"] < 35.0 or uyeler(f, "don").is_empty():
+		return
+	var adaylar: Array = []
+	for id in oyun.bolge:
+		var hk: String = oyun.hakim_of(id)
+		if hk == f:
+			continue
+		var komsu := false
+		for n in oyun.KOMSU[id]:
+			if oyun.hakim_of(n) == f:
+				komsu = true
+		if not komsu:
+			continue
+		var zayif: float = 1.0 + (3.0 if hk == "" else 3.0 / (1.0 + oyun.bolge[id]["inf"].get(hk, 0.0) / 25.0))
+		if hk == "oyuncu":
+			continue   # oyuncuya baskı ayrı (_baski)
+		adaylar.append([id, zayif])
+	if adaylar.is_empty() or oyun.rng.randf() > 0.55 * oyun.FAK[f]["saldirgan"] + 0.2:
+		return
+	var top := 0.0
+	for a in adaylar:
+		top += a[1]
+	var r: float = oyun.rng.randf() * top
+	var id2: String = adaylar[0][0]
+	for a in adaylar:
+		r -= a[1]
+		if r <= 0.0:
+			id2 = a[0]
+			break
+	var hk2: String = oyun.hakim_of(id2)
+	var kazan: float = 5.0 + oyun.rng.randf() * 7.0 + kuvvet(f) / 6.0
+	oyun.add_inf(oyun.bolge[id2], f, kazan)
+	d["kasa"] -= 40.0
+	if hk2 != "" and oyun.FAK.has(hk2):
+		oyun.gerginlik.ekle(f, hk2, 3.0 + kazan / 3.0, "%s'a göz dikti" % oyun.harita.bolgeler[id2]["ad"])
+		# yıkma: hedef ailenin adamlarına saldırı
+		if oyun.rng.randf() < 0.35:
+			var l := _kayip(hk2, 1 + oyun.rng.randi() % 2, 0.6)
+			if l > 0:
+				oyun.kayit("%s, %s'in %d adamını sokakta devirdi." % [_ad(f), _ad(hk2), l], "info")
+
+# Her ay sokakta kan akar: kimi ölür, kimi kaçar, yenisi gelir; aileler hiç aynı kalmaz.
+func _sokak_hayati(f: String) -> void:
+	for u in uyeler(f):
+		if u["rutbe"] == "don":
+			continue
+		var p := 0.05 if u["rutbe"] == "asker" else (0.025 if u["rutbe"] == "kaptan" else 0.012)
+		if oyun.rng.randf() >= p:
+			continue
+		var r: float = oyun.rng.randf()
+		if r < 0.55:
+			if u["rutbe"] == "asker":
+				u["durum"] = "olu"
+			else:
+				oyun.uye_oldu(u["uid"], "sokakta vurularak öldürüldü")
+			fk(f)["kayip"] += 1
+		elif r < 0.8:
+			u["durum"] = "ayrildi"
+		elif u["rutbe"] != "asker":
+			_firar(f, u, true)
+	# kadro çok daralınca aile devşirir (yeni yüzler)
+	var say := uyeler(f, "asker").size()
+	if say < 3 and fk(f)["kasa"] > 60.0:
+		for k in 2:
+			oyun.uye_yarat(f, "asker")
+		fk(f)["kasa"] -= 80.0
+
+# Oyuncu bir yerde nüfuz kuruyorsa, saldırgan aileler onu sıkıştırır: nüfuz kemirir, gerginlik yükseltir, savaş açar.
+func _baski(f: String) -> void:
+	if oyun.koz_k.kalkan_var(f):
+		return
+	var d: Dictionary = fk(f)
+	if d["kasa"] < 100.0 or d["moral"] < 30.0:
+		return
+	var hedefler: Array = []
+	for id in oyun.bolge:
+		if oyun.bolge[id]["inf"].get("oyuncu", 0.0) > 5.0 and oyun.hakim_of(id) != f:
+			var komsu: bool = oyun.bolge[id]["inf"].get(f, 0.0) > 0.0
+			for n in oyun.KOMSU[id]:
+				if oyun.hakim_of(n) == f:
+					komsu = true
+			if komsu:
+				hedefler.append(id)
+	if hedefler.is_empty():
+		return
+	var p: float = clampf(0.25 * oyun.FAK[f]["saldirgan"] * (1.0 + oyun.ofke[f] / 40.0), 0.05, 0.85)
+	if oyun.rng.randf() >= p:
+		return
+	var id: String = hedefler[oyun.rng.randi() % hedefler.size()]
+	var b: Dictionary = oyun.bolge[id]
+	var kazan: float = maxf(2.0, 6.0 + oyun.rng.randf() * 5.0 - 1.8 * b["garnizon"])
+	oyun.add_inf(b, f, kazan)
+	b["huzur"] = maxf(0.0, b["huzur"] - 6.0)
+	oyun.ofke[f] = minf(100.0, oyun.ofke[f] + 6.0)
+	d["kasa"] -= 30.0
+	oyun.gerginlik.ekle(f, "oyuncu", 4.0, "%s'daki adamlarını sıkıştırdı" % oyun.harita.bolgeler[id]["ad"])
+	oyun.kayit("%s seni sıkıştırıyor: %s'da adamların baskı altında." % [_ad(f), oyun.harita.bolgeler[id]["ad"]], "bad")

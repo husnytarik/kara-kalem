@@ -49,12 +49,31 @@ static func calistir(o: Node, mod: String, gun: int, sk: Node = null) -> void:
 				if o.erisim(id) and d % 7 == 0:
 					o.bolge_is(id, "gozdagi")
 			_isler(o)
+		if mod == "koz":
+			for f in o.NPC:
+				o.muhbir[f] = 2
+			if d % 5 == 0:
+				o.kirli += 300.0
+				var ul: Array = o.uyeler.filter(func(u): return u["durum"] == "aktif")
+				if not ul.is_empty():
+					print("ARASTIR ", o.koz_k.arastir(ul[o.rng.randi() % ul.size()]["uid"])["msg"])
+			for f in o.NPC:
+				for sr in o.koz_k.bilinenler(f):
+					var nasil: String = ["santaj", "ele_ver", "sizdir", "kalkan"][o.rng.randi() % 4]
+					print("KULLAN ", nasil, " ", o.koz_k.kullan(sr["id"], nasil, "marchetti" if f != "marchetti" else "tong")["msg"])
 		if not o.son.is_empty():
 			print("OYUN BITTI gun ", o.t / 1440, ": ", o.son)
 			break
 		o.ilerle(1440.0 / o.DK_SN)
 		if d % 60 == 59:
 			print(ozet(o))
+	var ks := {}
+	for x in o.koz["sirlar"]:
+		ks[x["durum"]] = ks.get(x["durum"], 0) + 1
+	var bil: int = o.koz["sirlar"].filter(func(x): return x["bilinen"]).size()
+	print("KOZ sirlar ", ks, " bilinen ", bil)
+	for f in o.NPC:
+		print("AILE ", f, " uye ", o.aile_uyeleri(f).size(), " olen ", o.uyeler.filter(func(u): return u["fak"] == f and u["durum"] == "olu").size(), " mahalle ", o.rakip_k.bolge_say(f), " kasa ", int(o.rakip_k.fk(f)["kasa"]))
 	print("SURE_MS ", Time.get_ticks_msec() - t0)
 	print("BITIS ", ozet(o))
 	print("borc ", o.borc, " kira_borc ", o.kira_borc, " meslek ", o.mes["is"], " beceri ", o.mes["beceri"], " isletme ", o.mes["isletme"].keys())
@@ -83,7 +102,7 @@ static func _bakim(o: Node) -> void:
 		o.kis_k.yap("ilac")
 
 static func _bot(o: Node, bb: Dictionary) -> void:
-	while o.adamlar.size() < 4 and o.kirli >= 100:
+	while o.adamlar.size() < 4 and o.kirli + o.temiz >= 150:
 		o.adam_tut()
 	# silah al
 	for a in o.adamlar:
@@ -132,7 +151,7 @@ static func _iyi(o: Node) -> void:
 
 # Kötü yol: tam kadro adam, silah, korku, yüksek haraç.
 static func _kotu(o: Node, bb: Dictionary) -> void:
-	while o.adamlar.size() < 8 and o.kirli >= 100:
+	while o.adamlar.size() < 8 and o.kirli + o.temiz >= 150:
 		o.adam_tut()
 	for a in o.adamlar:
 		if a["silah"] != "tabanca" and o.kirli > 300:

@@ -263,7 +263,7 @@ func _k_goster(oge: int) -> void:
 	_k_kutu.size = Vector2(_k_w, 22)
 	_k_kutu.modulate.a = 0.0
 	_k_kutu.visible = true
-	_k_tw = create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	_k_tw = create_tween().set_ignore_time_scale(true).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	_k_tw.tween_property(_k_kutu, "modulate:a", 1.0, 0.15)
 
 # Verilen ekran noktasına en yakın (22 px içinde) görünür simgenin _ogeler indeksi; yoksa -1.

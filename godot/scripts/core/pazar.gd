@@ -12,7 +12,9 @@ func _init(o: Node) -> void:
 
 func site_mi(i: int) -> bool:
 	var ad := String(oyun.harita.yerler[i]["ad"]).to_lower()
-	return ad.contains("bar") or ad.contains("tavern") or ad.contains("pool") or ad.contains("boxing") or ad.contains("social hall") or ad.contains("sailors")
+	var re := RegEx.new()
+	re.compile("\\b(bar|tavern|pool|boxing|social)\\b")
+	return re.search(ad) != null
 
 const KONAK := ["hotel", "boarding", "tenement", "mansion", "inn", "pension", "lodging"]
 

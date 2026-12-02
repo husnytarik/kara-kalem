@@ -33,7 +33,7 @@ func uret(a: Dictionary) -> void:
 	a["gecmis"] = gec
 	var bag := ""
 	if rng.randf() < 0.22:
-		bag = ["marchetti", "obrien"][rng.randi() % 2]
+		bag = ["marchetti", "obrien", "moran", "genna"][rng.randi() % 4]
 	a["bag"] = bag
 	var m := ""
 	if bag != "" and rng.randf() < 0.35:
