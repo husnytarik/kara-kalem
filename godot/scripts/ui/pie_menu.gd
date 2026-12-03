@@ -3,7 +3,7 @@ extends Control
 const Tema := preload("res://scripts/ui/tema.gd")
 const Dugme := preload("res://scripts/ui/pie_dugme.gd")
 const BOY := 190.0
-const YARICAP := 128.0
+const YARICAP := 146.0
 var sol := true
 
 # ogeler: [[glif, ad, Callable], ...]
@@ -14,7 +14,7 @@ func kur(sol_mu: bool, ogeler: Array) -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var n: int = ogeler.size()
 	for i in n:
-		var aci: float = deg_to_rad(10.0 + 70.0 * float(i) / float(maxi(1, n - 1)))
+		var aci: float = deg_to_rad(9.0 + 72.0 * float(i) / float(maxi(1, n - 1)))
 		var ofs := Vector2(cos(aci), sin(aci)) * YARICAP
 		var m: Vector2 = Vector2(ofs.x, BOY - ofs.y) if sol else Vector2(BOY - ofs.x, BOY - ofs.y)
 		var d: Control = Dugme.new()

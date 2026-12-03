@@ -7,6 +7,7 @@ const Pazar := preload("res://scripts/core/pazar.gd")
 # kategori -> [glif, halka rengi, açıklama]
 const KAT := {
 	"ev": ["⌂", Color("f0cf7a"), "Evin"],
+	"isyerim": ["⚒", Color("8cc4f5"), "İş yerin"],
 	"gelir": ["$", Color("8fd08a"), "Senin işletmen"],
 	"yemek": ["♨", Color("e8955a"), "Yemek"],
 	"konak": ["☾", Color("8aa6e0"), "Konaklama"],
@@ -16,7 +17,7 @@ const KAT := {
 	"ozel": ["★", Color("e6c45a"), "Özel mekân"],
 	"ilan": ["⌂", Color("8c8c8c"), "Kiralık / Satılık"],
 }
-const IKON := {"ev": "bina_ev", "gelir": "bina_gelir", "yemek": "bina_yemek", "konak": "bina_ev", "adam": "bina_adam", "is": "is", "resmi": "polis", "ozel": "bina_ozel", "ilan": "bina_gelir"}
+const IKON := {"ev": "bina_ev", "isyerim": "is", "gelir": "bina_gelir", "yemek": "bina_yemek", "konak": "bina_ev", "adam": "bina_adam", "is": "is", "resmi": "polis", "ozel": "bina_ozel", "ilan": "bina_gelir"}
 const YEMEK := ["diner", "soda", "cafe", "restaurant", "bakery", "deli", "grill", "oyster", "kitchen", "tavern"]
 const KONAK := ["hotel", "boarding", "tenement", "mansion", "inn", "pension", "lodging"]
 
@@ -51,10 +52,18 @@ func kur(o: Node, h: Node, ka: Node) -> void:
 		_oge_kur(i, n)
 	_guncelle()
 
+# Çalıştığın işin binası (yoksa -1).
+func _isyeri() -> int:
+	return int(oyun.mes["is"].get("bina", -1))
+
+var _son_isyeri := -1
+
 func kategori(i: int) -> String:
 	var ad := String(harita.yerler[i]["ad"]).to_lower()
 	if i == oyun._ev:
 		return "ev"
+	if i == _isyeri():
+		return "isyerim"
 	if oyun.isy.has(i) and oyun.isy[i].get("bos", false) and oyun.isy[i].get("elde", "") == "":
 		return "ilan"
 	if oyun.isy.has(i) and oyun.isy[i]["sahip"]:
@@ -81,8 +90,8 @@ func _bina_ikonu(ad: String, kat: String) -> Texture2D:
 	while s.contains("__"):
 		s = s.replace("__", "_")
 	s = s.trim_prefix("_").trim_suffix("_")
-	var adaylar := [s, s.trim_suffix("_iii").trim_suffix("_ii")] if kat != "ilan" else []
-	if s.begins_with("tool_"):
+	var adaylar := [s, s.trim_suffix("_iii").trim_suffix("_ii")] if kat != "ilan" and kat != "isyerim" else []
+	if s.begins_with("tool_") and kat != "isyerim":
 		adaylar.append("tool_die")
 	for a in adaylar:
 		var yol := "res://assets/ui/bina/%s.png" % a
@@ -91,14 +100,14 @@ func _bina_ikonu(ad: String, kat: String) -> Texture2D:
 	return _gri("res://assets/ui/icons/%s.png" % IKON[kat])
 
 # Siyah-beyaz baskı rozeti: krem kâğıt daire, alt yarıda yarım ton noktalar, kalın siyah halka.
-func _rozet(_renk: Color, ince: bool = true) -> ImageTexture:
-	var anahtar := "bw_ince" if ince else "bw"
+func _rozet(_renk: Color, ince: bool = true, dolgu: Color = Color("efe4c6")) -> ImageTexture:
+	var anahtar := ("bw_ince" if ince else "bw") + dolgu.to_html()
 	if _tex.has(anahtar):
 		return _tex[anahtar]
 	var N := 96
 	var im := Image.create(N, N, false, Image.FORMAT_RGBA8)
 	var c := Vector2(N / 2.0 - 0.5, N / 2.0 - 0.5)
-	var kagit := Color("efe4c6")
+	var kagit := dolgu
 	var murekkep := Color("14110d")
 	for x in N:
 		for y in N:
@@ -112,7 +121,7 @@ func _rozet(_renk: Color, ince: bool = true) -> ImageTexture:
 					var gx := fposmod(x, 4.0) - 2.0
 					var gy := fposmod(y, 4.0) - 2.0
 					if sqrt(gx * gx + gy * gy) < t * 1.9:
-						col = Color("8c8372")
+						col = dolgu.darkened(0.4)
 			if ince:
 				if d >= 43.4 and d < 46.8:
 					col = Tema.VURGU   # altın çerçeve (diğer arayüz öğeleriyle aynı)
@@ -188,7 +197,7 @@ func _guncelle() -> void:
 	var gr: Node = get_parent().get("gorus")
 	for o in _ogeler:
 		var kat := kategori(o["i"])
-		var hep: bool = kat == "ev" or kat == "gelir" or kat == "ilan"
+		var hep: bool = kat == "ev" or kat == "isyerim" or kat == "gelir" or kat == "ilan"
 		var gor: bool = hep or gr == null or gr.kesfedildi(harita.yerler[o["i"]]["pos"])
 		(o["kok"] as Node3D).visible = gor
 		o["gor"] = gor
@@ -196,7 +205,10 @@ func _guncelle() -> void:
 			continue
 		o["kat"] = kat
 		var d: Array = KAT[kat]
-		(o["sp"] as Sprite3D).texture = _rozet(d[1], kat != "ilan")
+		var benim: bool = kat == "isyerim"
+		(o["sp"] as Sprite3D).texture = _rozet(d[1], kat != "ilan", Color("8cc4f5") if benim else Color("efe4c6"))
+		(o["sp"] as Sprite3D).pixel_size = 0.0367 * (1.3 if benim else 1.0)
+		(o["ik"] as Sprite3D).pixel_size = 0.0118 * (1.3 if benim else 1.0)
 		var gl: Label3D = o["gl"]
 		gl.text = d[0]
 		gl.modulate = d[1].lerp(Color.WHITE, 0.35)
@@ -337,8 +349,9 @@ func _fare_tara() -> void:
 func _process(dt: float) -> void:
 	_fare_tara()
 	_sure += dt
-	if _sure > 1.0:
+	if _sure > 1.0 or _isyeri() != _son_isyeri:   # işe giriş/çıkış oyun dururken de hemen görünsün
 		_sure = 0.0
+		_son_isyeri = _isyeri()
 		_guncelle()
 	var m: float = kamera.mesafe
 	var s: float = clampf(m / 90.0, 1.0, 3.0)

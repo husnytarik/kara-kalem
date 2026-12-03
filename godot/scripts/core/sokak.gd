@@ -123,7 +123,7 @@ func _ready() -> void:
 	_ipucu.modulate = Color("d6c49c")
 	hud.add_child(_ipucu)
 	var yardim := Label.new()
-	yardim.text = "Sol tık: git/binaya gir/kovala · Sağ tık: bina-adam bilgisi · Sağ tık sürükle: döndür · Tekerlek: yakınlaş · WASD: kaydır · C: ortala · Boşluk: duraklat · V: sis aç/kapa · 1/2/3: hız · B: mahalle · T: adamlar · F: defter · H: eve git · F6: kaydet · F9: yükle · F11: tam ekran"
+	yardim.text = "Sol tık: git/binaya gir/kovala · Sağ tık: bina-adam bilgisi · Sağ tık sürükle: döndür · Tekerlek: yakınlaş · WASD: kaydır · C: ortala · Boşluk: duraklat · V: sis aç/kapa · 1/2/3: hız · B: mahalle · T: adamlar · F: defter · H: eve git · J: işe git · F6: kaydet · F9: yükle · F11: tam ekran"
 	yardim.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
 	yardim.offset_left = 205
 	yardim.offset_top = -26
@@ -398,6 +398,39 @@ func bina_git(i: int) -> void:
 	takip_birak()
 	oyuncu.git(harita.yerler[i]["pos"])
 	_gir_bina = i
+	_mesai_hedef = -1
+
+var _mesai_hedef := -1   # varınca mesaisi kendiliğinden başlayacak iş yeri
+
+# İş yerine yürü (J). Mesai saatinde yola çıktıysan varınca mesai başlar; zaten içerideysen hemen.
+func ise_git() -> Dictionary:
+	var I: Dictionary = oyun.mes["is"]
+	if I.is_empty() or int(I.get("bina", -1)) < 0:
+		return oyun.hata("Gidecek bir iş yerin yok.")
+	var engel: String = oyun.meslek.mesai_engeli()
+	var i: int = I["bina"]
+	if oyuncu.iceride == i:
+		if engel != "":
+			arayuz.bina_ac(i)
+			return oyun.hata(engel)
+		return oyun.meslek.mesai_baslat(i)
+	arayuz.kapat()
+	bina_git(i)
+	if engel == "":
+		_mesai_hedef = i
+	hiz_ayarla(_hiz)
+	var sonra: String = "varınca mesai başlar." if engel == "" else engel
+	oyun.kayit("İş yerine gidiyorsun (%s, yol ~%s); %s" % [harita.yerler[i]["ad"], _yol_suresi(harita.yerler[i]["pos"]), sonra], "info")
+	return oyun.tamam()
+
+# Yürüyüşün oyun saatiyle yaklaşık süresi.
+func _yol_suresi(hedef: Vector3) -> String:
+	var y: PackedVector3Array = harita.yol_bul(oyuncu.global_position, hedef)
+	var uz := 0.0
+	for k in range(1, y.size()):
+		uz += y[k - 1].distance_to(y[k])
+	var dk: float = uz / (oyuncu.hiz * oyun.arac_k.hiz_carpan() * oyun.meslek.yurume_carpan()) * oyun.DK_SN
+	return "%d dk" % int(dk) if dk < 90.0 else "%.1f saat" % (dk / 60.0)
 
 func takip_birak() -> void:
 	takip_id = 0
@@ -479,6 +512,7 @@ func _unhandled_input(e: InputEvent) -> void:
 			arayuz.bolge_ac(bid)
 		return
 	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
+		_mesai_hedef = -1   # başka yere tıklamak işe gidişi iptal eder
 		var k: Camera3D = kamera.kamera()
 		var o := k.project_ray_origin(e.position)
 		var n := k.project_ray_normal(e.position)
@@ -525,6 +559,11 @@ func _unhandled_input(e: InputEvent) -> void:
 				if oyun._ev >= 0:
 					oyuncu.git(harita.serbest_nokta(oyun.harita.yerler[oyun._ev]["pos"]))
 					_gir_bina = oyun._ev
+					_mesai_hedef = -1
+			KEY_J:
+				var r: Dictionary = ise_git()
+				if not r["ok"]:
+					oyun.kayit(r["msg"], "info")
 			KEY_B: arayuz._bolge_dugmesi()
 			KEY_T: arayuz.adamlar_ac()
 			KEY_F: arayuz.defter_ac()
@@ -668,6 +707,9 @@ func _process(delta: float) -> void:
 	if _gir_bina >= 0 and oyuncu.iceride < 0 and arayuz.yakin_bina(_gir_bina):
 		oyuncu.gir(_gir_bina)
 		arayuz.bina_ac(_gir_bina)
+		if _gir_bina == _mesai_hedef:
+			arayuz._sonuc_goster(oyun.meslek.mesai_baslat(_gir_bina, true), "Mesaiye başladın.")
+		_mesai_hedef = -1
 		_gir_bina = -1
 	_fps.text = "%d FPS" % Engine.get_frames_per_second()
 	# Hızlı oynatmada fizik adımı sayısı time_scale ile çarpılır; adım sıklığını düşürerek gerçek adım/sn'yi 60'ta tut.

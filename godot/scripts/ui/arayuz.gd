@@ -46,25 +46,25 @@ var _dlg_sonuc: Dictionary = {}
 # Sağ üstteki oyuncu madalyonu (tıklayınca "Ben" paneli).
 class Madalyon extends Control:
 	var _tex: Texture2D = load("res://assets/ui/profil.png")
+	var _halka: Texture2D = load("res://assets/ui/hud/halka.png")
 	func _init() -> void:
-		custom_minimum_size = Vector2(96, 96)
+		custom_minimum_size = Vector2(80, 80)
+		texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 		mouse_filter = Control.MOUSE_FILTER_STOP
 		tooltip_text = "Sen — tıkla: Ben paneli"
 	func _draw() -> void:
 		var c := size / 2.0
-		var r := minf(size.x, size.y) / 2.0 - 3.0
-		draw_circle(c, r + 2.0, Color(0.02, 0.012, 0.008))
+		var r := minf(size.x, size.y) / 2.0
+		draw_circle(c, r - 1.0, Color(0.02, 0.012, 0.008))
 		var pts := PackedVector2Array()
 		var uvs := PackedVector2Array()
 		for k in 48:
 			var a := TAU * k / 48.0
 			var d := Vector2(cos(a), sin(a))
-			pts.append(c + d * (r - 4.0))
+			pts.append(c + d * (r * 0.8))
 			uvs.append(Vector2(0.5, 0.5) + d * 0.5)
 		draw_colored_polygon(pts, Color(1, 1, 1), uvs, _tex)
-		draw_arc(c, r - 3.0, 0.0, TAU, 56, Color(0.02, 0.012, 0.008), 3.0, true)
-		draw_arc(c, r, 0.0, TAU, 56, Color(0.62, 0.53, 0.36), 2.5, true)
-		draw_arc(c, r - 6.0, 0.0, TAU, 56, Color(0.62, 0.53, 0.36, 0.55), 1.0, true)
+		draw_texture_rect(_halka, Rect2(c - Vector2(r, r), Vector2(r, r) * 2.0), false, Color(1.15, 1.12, 1.05))
 
 const PANEL_GENISLIK := 420   # tüm sağ paneller aynı genişlikte
 const YAKIN := 16.0          # bir binayla/grupla işlem için gereken en büyük uzaklık (m)
@@ -625,10 +625,9 @@ func _ust_cubuk() -> void:
 		var hb := Button.new()
 		hb.text = hv[0]
 		hb.focus_mode = Control.FOCUS_NONE
-		hb.custom_minimum_size = Vector2(34, 34)
-		hb.add_theme_font_size_override("font_size", 12)
-		for dn in ["normal", "hover", "pressed", "focus"]:
-			hb.add_theme_stylebox_override(dn, Tema.yuvarlak_stil(Color(0.2, 0.05, 0.05) if dn != "hover" else Color(0.34, 0.09, 0.07), Color("8f7c52"), 17))
+		hb.custom_minimum_size = Vector2(42, 42)
+		hb.add_theme_font_size_override("font_size", 9 if hv[0] == "▶▶▶" else 11)
+		Tema.hud_dugme(hb)
 		hb.add_theme_color_override("font_color", Tema.YAZI)
 		hb.pressed.connect(sokak.hiz_ayarla.bind(hv[1]))
 		sh.add_child(hb)
@@ -637,10 +636,10 @@ func _ust_cubuk() -> void:
 func _madalyon() -> void:
 	var m := Madalyon.new()
 	m.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
-	m.offset_left = -8      # çeyrek dairenin merkezine (sol alt köşe) doğru
-	m.offset_right = 76
-	m.offset_top = -76
-	m.offset_bottom = 8
+	m.offset_left = 2       # çeyrek dairenin merkezine (sol alt köşe) doğru
+	m.offset_right = 82
+	m.offset_top = -82
+	m.offset_bottom = -2
 	m.gui_input.connect(func(e: InputEvent) -> void:
 		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
 			ben_ac()
@@ -652,13 +651,12 @@ func _kapat_x() -> void:
 	x.text = "✕"
 	x.focus_mode = Control.FOCUS_NONE
 	x.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
-	x.offset_left = -50
-	x.offset_right = -18
-	x.offset_top = 100
-	x.offset_bottom = 132
+	x.offset_left = -54
+	x.offset_right = -16
+	x.offset_top = 98
+	x.offset_bottom = 136
 	x.add_theme_font_size_override("font_size", 14)
-	for dn in ["normal", "hover", "pressed", "focus"]:
-		x.add_theme_stylebox_override(dn, Tema.yuvarlak_stil(Color(0.08, 0.055, 0.04) if dn != "hover" else Color(0.3, 0.08, 0.06), Color("8f7c52"), 16))
+	Tema.hud_dugme(x)
 	x.add_theme_color_override("font_color", Tema.YAZI)
 	x.pressed.connect(kapat)
 	x.visible = false
@@ -855,7 +853,11 @@ func _process(_d: float) -> void:
 	_arama.text = "%d" % int(oyun.arama)
 	_arama.add_theme_color_override("font_color", Tema.KOTU if oyun.arama >= 30.0 else (Tema.UYARI if oyun.arama >= 10.0 else Tema.YAZI))
 	for hd in _hiz_dugmeleri:
-		hd[0].add_theme_color_override("font_color", Tema.VURGU if is_equal_approx(Engine.time_scale, hd[1]) else Tema.YAZI)
+		var secili: bool = is_equal_approx(Engine.time_scale, hd[1])
+		hd[0].add_theme_color_override("font_color", Tema.VURGU if secili else Tema.YAZI)
+		if hd[0].get_meta("secili", false) != secili:
+			hd[0].set_meta("secili", secili)
+			hd[0].add_theme_stylebox_override("normal", Tema.hud_dugme_stil("secili" if secili else ""))
 	_durum.text = "DURAKLATILDI" if Engine.time_scale == 0.0 else ""
 	if not oyun.vardiya.is_empty():
 		_durum.text = "ÇALIŞIYOR · %d sa kaldı" % maxi(1, int(ceil((oyun.vardiya["bitis"] - oyun.t) / 60.0)))
@@ -912,7 +914,7 @@ func _imza() -> String:
 		"polis":
 			return str([oyun.pol, oyun.arama, oyun.temiz, oyun.kirli, _sonuc])
 		"meslek":
-			return str([oyun.mes, oyun.borc, oyun.akl, oyun.temiz, _sonuc, _oyuncu_bolge(), oyun.arama])
+			return str([oyun.mes, oyun.borc, oyun.akl, oyun.temiz, _sonuc, _oyuncu_bolge(), oyun.arama, oyun.t / 60, oyun.vardiya])
 		"garaj":
 			return str([oyun.arac, oyun.temiz, oyun.kirli, _sonuc, oyun.t / 60])
 		"zafer":
@@ -1665,11 +1667,19 @@ func _meslek_paneli() -> void:
 		var yokg: int = oyun.tarih()["gun"] - int(M["is"].get("son", 0))
 		_lbl(_ic, "Çalıştığın iş: %s · iş yeri: %s (%s)" % [K.MESLEKLER[j]["ad"], iy, oyun.harita.bolgeler[M["is"]["b"]]["ad"]], 16, RENK["good"])
 		_lbl(_ic, "Mesai başına ~%s, iş yerinde mesai bitince ödenir. Son mesai: %d gün önce." % [oyun.para(K.mesai_ucret()), yokg], 14, RENK["warn"] if yokg >= 3 else RENK["info"])
+		if oyun.vardiya.is_empty():
+			var engel: String = K.mesai_engeli()
+			_btn(_ic, "İş yerine git (J)", func():
+				var r: Dictionary = sokak.ise_git()
+				if not r["ok"]:
+					_sonuc_goster(r))
+			if engel != "":
+				_lbl(_ic, engel, 13, RENK["soluk"])
 		_btn(_ic, "İşten ayrıl", func(): _sonuc_goster(K.is_birak()))
 	_ayrac(_ic)
 	var th: String = K.tatil_adi()
 	_bolum(_ic, "GAZETE · İş İlanları — %s%s" % [oyun.tarih_yazi(), (" · " + th) if th != "" else ""])
-	_lbl(_ic, "%s. İlanlar yalnızca gazeteyi okuyunca güncellenir (evde); son basım: %s. İşe girince ilandaki iş yerine gidip mesai yapmalısın." % [K.donem_yazi(), oyun.gaz_k.tarih_yazi(int(oyun.gaz["ilan_gun"]))], 13, RENK["soluk"])
+	_lbl(_ic, "%s. İlanlar yalnızca gazeteyi okuyunca güncellenir (evde); son basım: %s. İşe alınırsan iş yerin haritada mavi simgeyle görünür; J ile gidersin." % [K.donem_yazi(), oyun.gaz_k.tarih_yazi(int(oyun.gaz["ilan_gun"]))], 13, RENK["soluk"])
 	for ad in K.ilanlar():
 		var aj: String = ad["j"]
 		var k2: Dictionary = K.kabul(aj, ad["bolge"])
@@ -1677,7 +1687,9 @@ func _meslek_paneli() -> void:
 		_ic.add_child(ah2)
 		var mu: int = int(round(K.maas_gun(aj, ad["bolge"]) * ad["carpan"] * K.donem_carpan(aj)))
 		_lbl(ah2, "%s · %s (%s) · mesai ~%s " % [K.MESLEKLER[aj]["ad"], oyun.harita.yerler[ad["bina"]]["ad"], oyun.harita.bolgeler[ad["bolge"]]["ad"], oyun.para(mu)], 14)
-		_btn(ah2, "Başvur (%d/%d)" % [k2["puan"], k2["esik"]], func(): _sonuc_goster(K.is_gir(aj, ad["bolge"], ad["bina"], ad["carpan"])), not M["is"].is_empty())
+		_btn(ah2, "Başvur (%d/%d)" % [k2["puan"], k2["esik"]], func():
+			var r: Dictionary = K.is_gir(aj, ad["bolge"], ad["bina"], ad["carpan"])
+			_sonuc_goster(r, "İşe alındın. İş yerin haritada mavi simgeyle görünüyor; J ile gidersin."), not M["is"].is_empty())
 	_ayrac(_ic)
 	var A: RefCounted = oyun.aklama_k
 	var pl: Dictionary = A.plan()

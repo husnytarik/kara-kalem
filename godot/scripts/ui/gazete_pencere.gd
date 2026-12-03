@@ -117,10 +117,12 @@ func _ciz() -> void:
 			_ciz())
 		bt2.disabled = id == _sekme
 	_cizgi(_ic)
+	_sonuc_lbl = _l(_ic, _sonuc, 15, Color(0.5, 0.15, 0.1))   # üstte: sonuç gözden kaçmasın
+	_sonuc_lbl.visible = _sonuc != ""
 	var kaydir := ScrollContainer.new()
 	kaydir.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	kaydir.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	kaydir.custom_minimum_size = Vector2(0, 470)
+	kaydir.custom_minimum_size = Vector2(0, 440)
 	_ic.add_child(kaydir)
 	_icerik = VBoxContainer.new()
 	_icerik.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -132,7 +134,6 @@ func _ciz() -> void:
 		"ilan": _ilanlar()
 		"emlak": _emlak(sy)
 		"meydan": _meydan(sy)
-	_sonuc_lbl = _l(_ic, _sonuc, 14, Color(0.5, 0.15, 0.1))
 
 func _haber_kart(h: Dictionary, buyuk: bool = false) -> void:
 	var p := PanelContainer.new()
@@ -202,7 +203,7 @@ func _ilanlar() -> void:
 	var K: RefCounted = oyun.meslek
 	var gun: int = int(oyun.gaz["ilan_gun"])
 	_l(_icerik, "RESMÎ İŞ İLANLARI — son basım: %s" % G.tarih_yazi(gun), 16, MUREKKEP)
-	_l(_icerik, "Bu pano yalnızca gazeteyi okuduğunda yenilenir. İşe girince ilandaki iş yerine gidip mesai yapmalısın.", 13, SOLUK)
+	_l(_icerik, "Bu pano yalnızca gazeteyi okuduğunda yenilenir. İşe alınırsan iş yerin haritada mavi simgeyle görünür; J ile gidersin.", 13, SOLUK)
 	var M: Dictionary = oyun.mes
 	for ad in K.ilanlar():
 		var aj: String = ad["j"]
@@ -213,11 +214,19 @@ func _ilanlar() -> void:
 		var lb := _l(h, "%s · %s (%s) · mesai ~%s" % [K.MESLEKLER[aj]["ad"], oyun.harita.yerler[ad["bina"]]["ad"], oyun.harita.bolgeler[ad["bolge"]]["ad"], oyun.para(mu)], 14)
 		lb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		_b(h, "Başvur (%d/%d)" % [k2["puan"], k2["esik"]], func():
-			var r: Dictionary = K.is_gir(aj, ad["bolge"], ad["bina"], ad["carpan"])
-			_sonuc = r.get("msg", "")
-			_ciz(), not M["is"].is_empty())
+			_basvur(ad), not M["is"].is_empty())
 	if K.ilanlar().is_empty():
 		_l(_icerik, "Bu hafta ilan yok.", 14)
+
+# Sonuç ilan panosunun üstünde yazar; iş yerine gitmek oyuncuya kalır (J).
+func _basvur(ad: Dictionary) -> void:
+	var K: RefCounted = oyun.meslek
+	var r: Dictionary = K.is_gir(ad["j"], ad["bolge"], ad["bina"], ad["carpan"])
+	if not r["ok"]:
+		_sonuc = r["msg"]
+	else:
+		_sonuc = "✔ İşe alındın (%s). İş yerin haritada mavi simgeyle görünüyor; J ile gidersin." % oyun.harita.yerler[ad["bina"]]["ad"]
+	_ciz()
 
 func _emlak(sy: Dictionary) -> void:
 	var E: Dictionary = oyun.gaz["emlak"]

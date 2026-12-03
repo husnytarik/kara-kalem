@@ -151,7 +151,7 @@ func is_gir(j: String, bid: String, bina: int = -1, carpan: float = 1.0) -> Dict
 	var gn: int = oyun.tarih()["gun"]
 	M["is"] = {"j": j, "b": bid, "gun": 0, "bina": bina, "carpan": carpan, "son": gn}
 	var yer := " (%s)" % oyun.harita.yerler[bina]["ad"] if bina >= 0 else ""
-	oyun.kayit("%s olarak işe girdin%s. Her gün iş yerine gidip mesai yapmalısın; ücret mesai bitince orada ödenir (~%s/mesai)." % [MESLEKLER[j]["ad"], yer, oyun.para(mesai_ucret())], "good")
+	oyun.kayit("%s olarak işe girdin%s. Her gün iş yerine gidip (J) mesai yapmalısın; ücret mesai bitince orada ödenir (~%s/mesai)." % [MESLEKLER[j]["ad"], yer, oyun.para(mesai_ucret())], "good")
 	return oyun.tamam()
 
 func mesai_ucret() -> int:
@@ -160,19 +160,27 @@ func mesai_ucret() -> int:
 		return 0
 	return int(round(maas_gun(I["j"], I["b"]) * I.get("carpan", 1.0) * donem_carpan(I["j"])))
 
+# Şu an mesaiye başlanamıyorsa nedeni; başlanabiliyorsa boş.
+func mesai_engeli() -> String:
+	if not oyun.vardiya.is_empty():
+		return "Zaten çalışıyorsun."
+	var th := tatil_adi()
+	if th != "":
+		return "Bugün %s: iş yeri kapalı." % th
+	var sa: int = oyun.tarih()["saat"]
+	if sa < 7 or sa > 16:
+		return "Mesai 07:00–16:00 arası başlar."
+	return ""
+
 # İş yerinde mesaiyi başlat (arayüz yakınlığı denetler)
-func mesai_baslat(i: int) -> Dictionary:
+# yoldan: mesai saatinde işe doğru yola çıkıldıysa geç varılsa da mesai başlar.
+func mesai_baslat(i: int, yoldan: bool = false) -> Dictionary:
 	var I: Dictionary = oyun.mes["is"]
 	if I.is_empty() or I.get("bina", -1) != i:
 		return oyun.hata("Burası senin iş yerin değil.")
-	if not oyun.vardiya.is_empty():
-		return oyun.hata("Zaten çalışıyorsun.")
-	var th := tatil_adi()
-	if th != "":
-		return oyun.hata("Bugün %s: iş yeri kapalı." % th)
-	var sa: int = oyun.tarih()["saat"]
-	if sa < 7 or sa > 16:
-		return oyun.hata("Mesai 07:00–16:00 arası başlar.")
+	var engel := "" if yoldan else mesai_engeli()
+	if engel != "":
+		return oyun.hata(engel)
 	oyun.vardiya = {"bina": i, "bitis": oyun.t + oyun.VARDIYA_DK, "ucret": mesai_ucret(), "meslek": true}
 	oyun.kayit("%s mesaisi başladı (8 saat, %s)." % [MESLEKLER[I["j"]]["ad"], oyun.para(oyun.vardiya["ucret"])], "info")
 	return oyun.tamam("Mesaiye başladın. Ücret bitince burada ödenir.")

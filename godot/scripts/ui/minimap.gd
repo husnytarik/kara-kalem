@@ -21,12 +21,11 @@ func kur(o: Node, s: Node) -> void:
 		z1 = maxf(z1, b["z1"])
 	_sin = Rect2(x0, z0, x1 - x0, z1 - z0)
 
-var _t := 0.0
+var _t := 0
 
-func _process(d: float) -> void:
-	_t += d
-	if _t >= 0.15:   # her karede çizmek gereksiz; ~7 fps yeter
-		_t = 0.0
+func _process(_d: float) -> void:
+	if Time.get_ticks_msec() - _t >= 150:   # her karede çizmek gereksiz; ~7 fps yeter (duraklatınca da)
+		_t = Time.get_ticks_msec()
 		queue_redraw()
 
 func _p(x: float, z: float) -> Vector2:

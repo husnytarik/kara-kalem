@@ -198,6 +198,23 @@ static func koyu_panel(marj: int = 10) -> StyleBoxTexture:
 	sb.set_content_margin_all(marj + 4)
 	return sb
 
+# Pirinç HUD düğmeleri (assets/ui/hud/): "", "uzeri", "basili", "secili", "kilitli"
+static func hud_tex(ad: String) -> Texture2D:
+	return load("res://assets/ui/hud/%s.png" % ad)
+
+static func hud_dugme_stil(durum: String = "") -> StyleBoxTexture:
+	var sb := StyleBoxTexture.new()
+	sb.texture = hud_tex("dugme" if durum == "" else "dugme_" + durum)
+	sb.set_content_margin_all(0)
+	return sb
+
+static func hud_dugme(b: Button) -> void:
+	b.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	b.add_theme_stylebox_override("normal", hud_dugme_stil())
+	b.add_theme_stylebox_override("hover", hud_dugme_stil("uzeri"))
+	b.add_theme_stylebox_override("pressed", hud_dugme_stil("basili"))
+	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+
 static func yuvarlak_stil(arka: Color, kenar: Color = Color("8f7c52"), r: int = 16) -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = arka
