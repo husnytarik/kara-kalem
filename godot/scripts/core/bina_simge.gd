@@ -50,6 +50,7 @@ func kur(o: Node, h: Node, ka: Node) -> void:
 			continue
 		var n: Node3D = by[y["pos"]]
 		_oge_kur(i, n)
+		Yukleme.nefes(0.82 + 0.1 * float(i) / harita.yerler.size())
 	_guncelle()
 
 # Çalıştığın işin binası (yoksa -1).
@@ -57,6 +58,7 @@ func _isyeri() -> int:
 	return int(oyun.mes["is"].get("bina", -1))
 
 var _son_isyeri := -1
+const Yukleme := preload("res://scripts/ui/yukleme.gd")
 
 func kategori(i: int) -> String:
 	var ad := String(harita.yerler[i]["ad"]).to_lower()
@@ -196,6 +198,7 @@ func _oge_kur(i: int, n: Node3D) -> void:
 func _guncelle() -> void:
 	var gr: Node = get_parent().get("gorus")
 	for o in _ogeler:
+		Yukleme.nefes()
 		var kat := kategori(o["i"])
 		var hep: bool = kat == "ev" or kat == "isyerim" or kat == "gelir" or kat == "ilan"
 		var gor: bool = hep or gr == null or gr.kesfedildi(harita.yerler[o["i"]]["pos"])

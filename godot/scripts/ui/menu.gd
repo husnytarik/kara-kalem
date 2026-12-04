@@ -7,6 +7,7 @@ const Tema := preload("res://scripts/ui/tema.gd")
 const ALTIN := Tema.VURGU
 const SOLUK := Tema.SOLUK
 const OYUN := "res://scenes/main.tscn"
+const Yukleme := preload("res://scripts/ui/yukleme.gd")
 
 var _ana: Control
 var _kur: Control
@@ -289,7 +290,7 @@ func _devam() -> void:
 	kp.kur("yukle", func(s: String):
 		Profil.yukle_slot = s
 		Profil.yukle_basta = true
-		get_tree().change_scene_to_file(OYUN))
+		Yukleme.ac(get_tree()))
 
 func _zar() -> void:
 	_p["ad"] = Profil.rastgele_ad()
@@ -352,4 +353,4 @@ func _basla() -> void:
 	var p := _p.duplicate()
 	p["ad"] = ad
 	Profil.aktif = p
-	get_tree().change_scene_to_file(OYUN)
+	Yukleme.ac(get_tree())

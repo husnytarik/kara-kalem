@@ -20,6 +20,7 @@ var takip_id := 0
 var _takip_sure := 0.0
 var _onceki_hiz := 1.0
 var gorus: Node3D
+const Yukleme := preload("res://scripts/ui/yukleme.gd")
 var _adam_gorsel := {}   # adam id -> Node3D (haritada yürüyen adam)
 
 func _ready() -> void:
@@ -30,8 +31,10 @@ func _ready() -> void:
 				"koken": q[0], "aile": q[1] if q.size() > 1 else "marchetti", "gecmis": q[2] if q.size() > 2 else "yok"}
 			load("res://scripts/core/profil.gd").aktif = pr
 	_cevre()
+	Yukleme.nefes(0.05)
 	harita = load("res://scenes/city/harita.tscn").instantiate()
 	add_child(harita)
+	Yukleme.nefes(0.45)
 	oyun = load("res://scripts/core/oyun.gd").new()
 	oyun.name = "Oyun"
 	add_child(oyun)
@@ -43,8 +46,10 @@ func _ready() -> void:
 	oyuncu.oyun = oyun
 	add_child(oyuncu)
 	oyuncu.global_position = oyun.baslangic_noktasi()   # köken ve eve göre
+	Yukleme.nefes(0.52)
 	harita._bilesen_kur()   # yol bulma ön hazırlığı (ilk tıkta takılmasın)
 	load("res://scripts/ui/kagit_gorsel.gd").onisit()   # panel görsellerini arka planda işle
+	Yukleme.nefes(0.7)
 	kamera = Node3D.new()
 	kamera.set_script(load("res://scripts/characters/ust_kamera.gd"))
 	add_child(kamera)
@@ -70,22 +75,27 @@ func _ready() -> void:
 	_oy_plaka.pixel_size = 0.07
 	_oy_plaka.position.y = 12.0
 	oyuncu.add_child(_oy_plaka)
+	Yukleme.nefes(0.73)
 	gruplar = load("res://scripts/core/gruplar.gd").new()
 	gruplar.name = "Gruplar"
 	add_child(gruplar)
 	gruplar.kur(harita, oyun, oyuncu)
+	Yukleme.nefes()
 	gorus = load("res://scripts/core/gorus.gd").new()
 	gorus.name = "Gorus"
 	add_child(gorus)
 	gorus.kur(harita, oyun, self)
+	Yukleme.nefes(0.76)
 	var bc: Node3D = load("res://scripts/core/bolge_cizgi.gd").new()
 	bc.name = "BolgeCizgi"
 	add_child(bc)
 	bc.kur(oyun, harita, self)
+	Yukleme.nefes(0.8)
 	var yy: Node3D = load("res://scripts/core/yayalar.gd").new()
 	yy.name = "Yayalar"
 	add_child(yy)
 	yy.kur(harita, oyuncu, oyun, kamera)
+	Yukleme.nefes(0.82)
 	var bs: Node3D = load("res://scripts/core/bina_simge.gd").new()
 	bs.name = "BinaSimge"
 	add_child(bs)
@@ -93,9 +103,11 @@ func _ready() -> void:
 	_bs = bs
 	gruplar.yakinlasti.connect(_karsilasti)
 	gruplar.temas.connect(func(g): arayuz.karsilasma_ac(g))
+	Yukleme.nefes(0.92)
 	arayuz = load("res://scripts/ui/arayuz.gd").new()
 	add_child(arayuz)
 	arayuz.kur(oyun, self)
+	Yukleme.nefes(0.96)
 	var hud := CanvasLayer.new()
 	_hud_kok = hud
 	_fps = Label.new()
@@ -136,12 +148,14 @@ func _ready() -> void:
 	ev_is.sokak = self
 	hud.add_child(ev_is)
 	add_child(hud)
+	Yukleme.nefes()
 	Engine.time_scale = _hiz
 	var PR := load("res://scripts/core/profil.gd")
 	if PR.yukle_basta:
 		PR.yukle_basta = false
 		yukle(PR.yukle_slot)
 		PR.yukle_slot = ""
+	Yukleme.bitti()
 	for a in OS.get_cmdline_user_args():   # doğrulama: --hedef=x,z  --bina=ad  --hizli
 		if a.begins_with("--hedef="):
 			var p := a.substr(8).split(",")

@@ -12,6 +12,8 @@ var _cizgi: Dictionary = {}    # id -> [bant ShaderMaterial, perde ShaderMateria
 var _tabela: Dictionary = {}   # id -> {"l": Label3D, "s": Sprite3D}
 var _sure := 0.0
 
+const Yukleme := preload("res://scripts/ui/yukleme.gd")
+
 func kur(o: Node, h: Node, s: Node) -> void:
 	oyun = o
 	harita = h
@@ -19,6 +21,7 @@ func kur(o: Node, h: Node, s: Node) -> void:
 	for id in harita.bolgeler:
 		_cizgi_kur(id)
 		_tabela_kur(id)
+		Yukleme.nefes()
 	_renk_guncelle()
 	_goster(false)
 

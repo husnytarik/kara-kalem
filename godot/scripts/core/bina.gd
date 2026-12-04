@@ -5,6 +5,7 @@ extends Node3D
 # Konum (position) binanın TABAN ORTASIDIR.
 
 static var _sh: Shader
+const Yukleme := preload("res://scripts/ui/yukleme.gd")
 
 @export var ad := "":
 	set(v):
@@ -33,6 +34,8 @@ var _hat: Node3D
 func _ready() -> void:
 	add_to_group("bina")
 	_yenile()
+	if not Engine.is_editor_hint():
+		Yukleme.nefes()
 
 func _yenile() -> void:
 	if not is_inside_tree():

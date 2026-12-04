@@ -26,6 +26,8 @@ var _r: Image
 var _mi: MeshInstance3D
 var _govde: StaticBody3D
 
+const Yukleme := preload("res://scripts/ui/yukleme.gd")
+
 func _ready() -> void:
 	_kur()
 
@@ -74,6 +76,8 @@ func _kur() -> void:
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var e := 1.5
 	for j in nz:
+		if not Engine.is_editor_hint():
+			Yukleme.nefes(0.08)
 		for i in nx:
 			var x := x0 + i * sx
 			var z := z0 + j * sz
@@ -82,6 +86,8 @@ func _kur() -> void:
 			st.set_normal(n)
 			st.add_vertex(Vector3(x, yuk(x, z), z))
 	for j in nz - 1:
+		if not Engine.is_editor_hint():
+			Yukleme.nefes(0.2)
 		for i in nx - 1:
 			var a := j * nx + i
 			var b := a + 1
@@ -105,6 +111,8 @@ func _kur() -> void:
 	if not Engine.is_editor_hint():
 		_govde = StaticBody3D.new()
 		var cs := CollisionShape3D.new()
+		Yukleme.nefes()
 		cs.shape = mesh.create_trimesh_shape()
+		Yukleme.nefes(0.25)
 		_govde.add_child(cs)
 		add_child(_govde)

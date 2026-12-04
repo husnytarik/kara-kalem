@@ -15,6 +15,7 @@ var _dolgu_obb: Array = []             # {xf, yerel}: dönük süs binalar için
 var _izgara: AStarGrid2D
 var _gx0 := 0
 var _gz0 := 0
+const Yukleme := preload("res://scripts/ui/yukleme.gd")
 
 func _ready() -> void:
 	_arazi = get_node("Arazi")
@@ -24,15 +25,18 @@ func _ready() -> void:
 	yollar.set_script(load("res://scripts/core/yol_seritleri.gd"))
 	yollar.harita = self
 	add_child(yollar)
+	Yukleme.nefes(0.3)
 	var dekor := Node3D.new()
 	dekor.set_script(load("res://scripts/core/sehir_dekor.gd"))
 	dekor.harita = self
 	add_child(dekor)
+	Yukleme.nefes(0.36)
 	meydan = Node3D.new()
 	meydan.set_script(load("res://scripts/core/meydan.gd"))
 	meydan.harita = self
 	add_child(meydan)
 	for n in get_tree().get_nodes_in_group("bina"):
+		Yukleme.nefes(0.38)
 		var a: AABB = n.dunya_aabb()
 		var yerel := AABB(Vector3(-n.boyut.x / 2.0, 0, -n.boyut.z / 2.0), n.boyut)
 		if n.dolgu:
@@ -156,6 +160,7 @@ func _izgara_kur() -> void:
 	var yv := yim.get_data()
 	var esik := int(ceil((SU_ESIK - _arazi.min_h) / (_arazi.max_h - _arazi.min_h) * 255.0))
 	for gz in int(_arazi.derinlik):
+		Yukleme.nefes(0.41)
 		var j := mini(int((gz + 0.5) / _arazi.derinlik * yh), yh - 1) * yw
 		for gx in int(_arazi.genislik):
 			if yv[j + mini(int((gx + 0.5) / _arazi.genislik * yw), yw - 1)] < esik:
@@ -164,8 +169,10 @@ func _izgara_kur() -> void:
 		var m := n as MeshInstance3D
 		_izgara.fill_solid_region(_rect(m.global_transform * m.mesh.get_aabb(), 1.0), true)
 	for y in yerler:
+		Yukleme.nefes(0.42)
 		_kutu_kapat(y["xf"], y["yerel"], y["aabb"])
 	for o in _dolgu_obb:
+		Yukleme.nefes(0.43)
 		_kutu_kapat(o["xf"], o["yerel"], null)
 	for a in _iskeleler:
 		var r := _rect(a, -0.5)
@@ -250,12 +257,18 @@ func _bilesen_kur() -> void:
 	_bilesen.fill(0)
 	var no := 0
 	for bas in w * hh:
+		if bas % 2048 == 0:
+			Yukleme.nefes()
 		if _bilesen[bas] != 0 or _izgara.is_point_solid(Vector2i(bas % w, bas / w)):
 			continue
 		no += 1
 		var yig := PackedInt32Array([bas])
 		_bilesen[bas] = no
+		var adim := 0
 		while not yig.is_empty():
+			adim += 1
+			if adim % 2048 == 0:
+				Yukleme.nefes(0.52 + 0.18 * minf(float(adim) / (w * hh), 1.0))
 			var c: int = yig[yig.size() - 1]
 			yig.resize(yig.size() - 1)
 			var cx := c % w

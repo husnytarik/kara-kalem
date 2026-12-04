@@ -73,10 +73,14 @@ func kur(o: Node, s: Node) -> void:
 	oyun = o
 	sokak = s
 	_ust_cubuk()
+	Yukleme.nefes()
 	_amac_paneli()
+	Yukleme.nefes()
 	_sag_panel()
+	Yukleme.nefes()
 	_kapat_x()
 	_diyalog_kur()
+	Yukleme.nefes()
 	var saat := CepSaati.new()
 	saat.kur(oyun)
 	saat.position = Vector2(6, 4)
@@ -89,6 +93,7 @@ func kur(o: Node, s: Node) -> void:
 	sp.offset_right = Pie.BOY
 	sp.offset_bottom = 0
 	add_child(sp)
+	Yukleme.nefes()
 	var rp := Pie.new()
 	rp.kur(false, [["♜", "Aileler", aile_ac], ["♞", "Adamlar", adamlar_ac], ["⚑", "Mahalleler", _bolge_dugmesi], ["⚖", "Polis", polis_ac], ["✎", "Defter", defter_ac]])
 	rp.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
@@ -97,7 +102,9 @@ func kur(o: Node, s: Node) -> void:
 	rp.offset_right = 0
 	rp.offset_bottom = 0
 	add_child(rp)
+	Yukleme.nefes()
 	_madalyon()
+	Yukleme.nefes()
 	_log_panel = PanelContainer.new()
 	var lsb := Tema.koyu_panel(2)
 	lsb.set_content_margin(SIDE_LEFT, 14)
@@ -124,6 +131,8 @@ func kur(o: Node, s: Node) -> void:
 # ---------- kurulum ----------
 func _stil(arka: Color = Tema.ARKA) -> StyleBox:
 	return Tema.stil(arka)
+
+const Yukleme := preload("res://scripts/ui/yukleme.gd")
 
 var _kagit_mod := false   # true iken paneller kâğıt üstünde: açık renkler koyu mürekkebe çevrilir
 
@@ -170,10 +179,11 @@ func _btn(ebeveyn: Node, metin: String, fn: Callable, pasif: bool = false) -> Bu
 		sag = 10
 	b.text = ad
 	b.custom_minimum_size = Vector2(0, 40 if simge else 34)
-	b.add_theme_stylebox_override("normal", _gaz_dugme_stil(Color(0.11, 0.08, 0.055), Color(0.62, 0.48, 0.26), sol))
-	b.add_theme_stylebox_override("hover", _gaz_dugme_stil(Color(0.22, 0.15, 0.08), Tema.VURGU, sol))
-	b.add_theme_stylebox_override("pressed", _gaz_dugme_stil(Color(0.34, 0.23, 0.10), Color("f0d890"), sol))
-	b.add_theme_stylebox_override("disabled", _gaz_dugme_stil(Color(0.2, 0.18, 0.15, 0.85), Color(0.36, 0.32, 0.25), sol))
+	var boy: String = "genis" if simge else "dar"
+	b.add_theme_stylebox_override("normal", _gaz_dugme_stil("normal", sol, -1, boy))
+	b.add_theme_stylebox_override("hover", _gaz_dugme_stil("uzeri", sol, -1, boy))
+	b.add_theme_stylebox_override("pressed", _gaz_dugme_stil("basili", sol, -1, boy))
+	b.add_theme_stylebox_override("disabled", _gaz_dugme_stil("pasif", sol, -1, boy))
 	b.add_theme_color_override("font_color", Tema.YAZI)
 	b.add_theme_color_override("font_hover_color", Color("f6e6b4"))
 	b.add_theme_color_override("font_disabled_color", Color(0.78, 0.72, 0.6, 0.8))
@@ -207,10 +217,10 @@ func _btn(ebeveyn: Node, metin: String, fn: Callable, pasif: bool = false) -> Bu
 		e.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		b.add_child(e)
 		b.clip_text = true
-		b.add_theme_stylebox_override("normal", _gaz_dugme_stil(Color(0.11, 0.08, 0.055), Color(0.62, 0.48, 0.26), sol, 150))
-		b.add_theme_stylebox_override("hover", _gaz_dugme_stil(Color(0.22, 0.15, 0.08), Tema.VURGU, sol, 150))
-		b.add_theme_stylebox_override("pressed", _gaz_dugme_stil(Color(0.34, 0.23, 0.10), Color("f0d890"), sol, 150))
-		b.add_theme_stylebox_override("disabled", _gaz_dugme_stil(Color(0.2, 0.18, 0.15, 0.85), Color(0.36, 0.32, 0.25), sol, 150))
+		b.add_theme_stylebox_override("normal", _gaz_dugme_stil("normal", sol, 150, boy))
+		b.add_theme_stylebox_override("hover", _gaz_dugme_stil("uzeri", sol, 150, boy))
+		b.add_theme_stylebox_override("pressed", _gaz_dugme_stil("basili", sol, 150, boy))
+		b.add_theme_stylebox_override("disabled", _gaz_dugme_stil("pasif", sol, 150, boy))
 	if satir_ici:
 		b.size_flags_horizontal = Control.SIZE_SHRINK_END
 		b.autowrap_mode = TextServer.AUTOWRAP_OFF
@@ -263,15 +273,10 @@ func _bar(ebeveyn: Node, ad: String, deger: float, renk: Color, yazi: String = "
 	p.max_value = 100
 	p.value = deger
 	p.show_percentage = false
-	p.custom_minimum_size = Vector2(0, 10)
+	p.custom_minimum_size = Vector2(44, 14)
 	p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	p.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var f := StyleBoxFlat.new()
-	f.bg_color = renk
-	p.add_theme_stylebox_override("fill", f)
-	var bg := StyleBoxFlat.new()
-	bg.bg_color = Color(0, 0, 0, 0.2) if _kagit_mod else Color(1, 1, 1, 0.08)
-	p.add_theme_stylebox_override("background", bg)
+	Tema.hud_cubuk(p, renk)
 	h.add_child(p)
 	var v := _lbl(h, yazi if yazi != "" else str(int(round(deger))), 14, RENK["soluk"])
 	v.size_flags_horizontal = Control.SIZE_FILL
@@ -379,7 +384,7 @@ var _ihtiyac_yazi: Label
 # Sol üstte: şimdiki hedef (içine çeker) + yaklaşan yükümlülükler (ayakta kalma baskısı).
 func _amac_paneli() -> void:
 	_amac_kutu = PanelContainer.new()
-	_amac_kutu.add_theme_stylebox_override("panel", Tema.koyu_panel(2))
+	_amac_kutu.add_theme_stylebox_override("panel", Tema.hud_panel("panel_cerceve", 24, 24))
 	_amac_kutu.theme = Tema.tema()
 	_amac_kutu.position = Vector2(8, 140)
 	_amac_kutu.custom_minimum_size = Vector2(300, 0)
@@ -429,15 +434,8 @@ func _ihtiyac_cubugu(h: Control) -> void:
 		p.min_value = 0
 		p.max_value = 100
 		p.show_percentage = false
-		p.custom_minimum_size = Vector2(48, 7)
-		var f := StyleBoxFlat.new()
-		f.bg_color = e[2]
-		f.set_corner_radius_all(2)
-		p.add_theme_stylebox_override("fill", f)
-		var bg := StyleBoxFlat.new()
-		bg.bg_color = Color(0, 0, 0, 0.6)
-		bg.set_corner_radius_all(2)
-		p.add_theme_stylebox_override("background", bg)
+		p.custom_minimum_size = Vector2(56, 14)
+		var f := Tema.hud_cubuk(p, e[2])
 		c.add_child(p)
 		_ihc[e[0]] = [p, f]
 	_ihc_hasta = Label.new()
@@ -455,9 +453,9 @@ func _ihtiyac_guncelle() -> void:
 			continue
 		var p: ProgressBar = _ihc[a][0]
 		p.value = v[a]
-		var f: StyleBoxFlat = _ihc[a][1]
+		var f: StyleBoxTexture = _ihc[a][1]
 		if a != "un" and a != "sikinti":
-			f.bg_color = Tema.IYI if v[a] < 40.0 else (Tema.UYARI if v[a] < 70.0 else Tema.KOTU)
+			f.modulate_color = Tema.IYI if v[a] < 40.0 else (Tema.UYARI if v[a] < 70.0 else Tema.KOTU)
 	_ihc_hasta.visible = oyun.kis_k.hasta_mi()
 
 func _amac_guncelle() -> void:
@@ -960,8 +958,8 @@ func _buyuk(t: String) -> String:
 		return t.to_upper()
 	return t.replace("i", "İ").replace("ı", "I").to_upper()
 
-func _gaz_dugme_stil(arka: Color, kenar: Color, sol: int, sag: int = -1) -> StyleBox:
-	var sb := Tema.dugme_stil(arka, kenar)
+func _gaz_dugme_stil(durum: String, sol: int, sag: int = -1, boy: String = "genis") -> StyleBox:
+	var sb := Tema.hud_genis(boy, durum)
 	sb.content_margin_left = sol
 	sb.content_margin_right = sol if sag < 0 else sag
 	sb.content_margin_top = 8
@@ -1136,7 +1134,7 @@ func _bina_paneli() -> void:
 	ob.focus_mode = Control.FOCUS_NONE
 	ob.custom_minimum_size = Vector2(0, 34)
 	for dn in ["normal", "hover", "pressed", "disabled"]:
-		ob.add_theme_stylebox_override(dn, _gaz_dugme_stil(Color(0.11, 0.08, 0.055) if dn != "hover" else Color(0.22, 0.15, 0.08), Color(0.62, 0.48, 0.26), 10))
+		ob.add_theme_stylebox_override(dn, _gaz_dugme_stil("normal" if dn != "hover" else "uzeri", 10, -1, "dar"))
 	ob.add_theme_color_override("font_color", Tema.YAZI)
 	ob.add_theme_color_override("font_hover_color", Color("f6e6b4"))
 	ob.add_theme_font_size_override("font_size", Tema.boyut(15))
@@ -1891,13 +1889,19 @@ var _dlg_arka: TextureRect
 
 func _diyalog_kur() -> void:
 	_dlg = PanelContainer.new()
-	_dlg.add_theme_stylebox_override("panel", _stil(Color(0.07, 0.08, 0.09, 0.97)))
+	_dlg.add_theme_stylebox_override("panel", Tema.hud_panel("panel_uyari", 32, 32))
 	_dlg.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	_dlg.custom_minimum_size = Vector2(440, 0)
 	_dlg.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_dlg.grow_vertical = Control.GROW_DIRECTION_BOTH
 	_dlg.visible = false
-	_dlg.theme = Tema.tema()
+	var dt: Theme = Tema.tema().duplicate()
+	for d in [["normal", "normal"], ["hover", "uzeri"], ["pressed", "basili"], ["hover_pressed", "basili"], ["disabled", "pasif"]]:
+		var sb := Tema.hud_genis("genis", d[1])
+		sb.set_content_margin_all(9)
+		dt.set_stylebox(d[0], "Button", sb)
+	dt.set_color("font_disabled_color", "Button", Color(1, 1, 1, 0.45))
+	_dlg.theme = dt
 	add_child(_dlg)
 	_dlg_arka = TextureRect.new()
 	_dlg_arka.texture = load("res://assets/ui/panel/karsilasma.png")
@@ -2172,9 +2176,9 @@ func _kisisel_bolumu(i: int) -> void:
 			b.focus_mode = Control.FOCUS_NONE
 			b.custom_minimum_size = Vector2(0, 38)
 			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			b.add_theme_stylebox_override("normal", _gaz_dugme_stil(Color(0.11, 0.08, 0.055), Color(0.62, 0.48, 0.26), 10))
-			b.add_theme_stylebox_override("hover", _gaz_dugme_stil(Color(0.22, 0.15, 0.08), Tema.VURGU, 10))
-			b.add_theme_stylebox_override("pressed", _gaz_dugme_stil(Color(0.34, 0.23, 0.10), Color("f0d890"), 10))
+			b.add_theme_stylebox_override("normal", _gaz_dugme_stil("normal", 10, -1, "dar"))
+			b.add_theme_stylebox_override("hover", _gaz_dugme_stil("uzeri", 10, -1, "dar"))
+			b.add_theme_stylebox_override("pressed", _gaz_dugme_stil("basili", 10, -1, "dar"))
 			b.pressed.connect(func(): kumar_ac() if id == "kumar" else _sonuc_goster(K.yap(id)))
 			var hb := HBoxContainer.new()
 			hb.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)

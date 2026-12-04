@@ -4,6 +4,8 @@ extends Node3D
 
 var harita: Node3D
 
+const Yukleme := preload("res://scripts/ui/yukleme.gd")
+
 func _ready() -> void:
 	var f := FileAccess.open("res://data/sokak_ag.json", FileAccess.READ)
 	if f == null:
@@ -12,7 +14,9 @@ func _ready() -> void:
 	for k in ["lamba", "agac"]:
 		d[k] = (d.get(k, []) as Array).filter(func(p): return Vector2(p[0], p[1]).distance_to(Vector2(74.0, 46.0)) > 19.0)
 	_su_kur()
+	Yukleme.nefes()
 	for g in d.get("iskele", []):
+		Yukleme.nefes()
 		var mi := MeshInstance3D.new()
 		var bm := BoxMesh.new()
 		bm.size = Vector3(g["w"], 1.0, g["d"])
@@ -34,7 +38,9 @@ func _ready() -> void:
 	kafa.radius = 0.55
 	kafa.height = 1.1
 	_coklu(kafa, d.get("lamba", []), 6.3, Color(1.0, 0.85, 0.5), true)
+	Yukleme.nefes()
 	_isik_havuzlari(d.get("lamba", []))
+	Yukleme.nefes()
 	var govde := CylinderMesh.new()
 	govde.top_radius = 0.22
 	govde.bottom_radius = 0.3
