@@ -409,6 +409,17 @@ func acil() -> Dictionary:
 		return {}
 	return {"ad": en, "mesaj": msj[en]}
 
+# Bu halde mesaiye girilemez; sorun yoksa boş.
+func calisma_engeli() -> String:
+	var k: Dictionary = oyun.kis
+	if k["aclik"] >= 75.0:
+		return "Açlıktan elin tutmuyor: önce bir şeyler ye."
+	if k["yorgun"] >= 80.0:
+		return "Ayakta duracak halin yok: önce uyu."
+	if hasta_mi() and k.get("agir", 0.0) >= 45.0:
+		return "Ağır hastasın (%s): yat ya da ilaç al." % k["hasta_ad"]
+	return ""
+
 # ---------- bina eylemleri ----------
 func _isim(i: int) -> String:
 	return String(oyun.harita.yerler[i]["ad"]).to_lower()

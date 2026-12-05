@@ -34,6 +34,9 @@ static func calistir(o: Node, mod: String, gun: int, sk: Node = null) -> void:
 			_bot(o, bina_bolge)
 		elif mod == "iyi":
 			_iyi(o)
+		elif mod == "ozenli":   # dürüst yol + dükkâna uğrar, kartlara ve süreli işlere yetişir
+			_iyi(o)
+			_ozen(o)
 		elif mod == "kotu":
 			_kotu(o, bina_bolge)
 			_isler(o)
@@ -64,7 +67,12 @@ static func calistir(o: Node, mod: String, gun: int, sk: Node = null) -> void:
 		if not o.son.is_empty():
 			print("OYUN BITTI gun ", o.t / 1440, ": ", o.son)
 			break
-		o.ilerle(1440.0 / o.DK_SN)
+		if mod == "ozenli":
+			for h in 24:
+				o.ilerle(60.0 / o.DK_SN)
+				_sureli(o)
+		else:
+			o.ilerle(1440.0 / o.DK_SN)
 		if d % 60 == 59:
 			print(ozet(o))
 	var ks := {}
@@ -77,6 +85,14 @@ static func calistir(o: Node, mod: String, gun: int, sk: Node = null) -> void:
 	print("SURE_MS ", Time.get_ticks_msec() - t0)
 	print("BITIS ", ozet(o))
 	print("borc ", o.borc, " kira_borc ", o.kira_borc, " meslek ", o.mes["is"], " beceri ", o.mes["beceri"], " isletme ", o.mes["isletme"].keys())
+	var stoklar: Array = o.isy.values().filter(func(r): return r["sahip"]).map(func(r): return int(r.get("stok", 100.0)))
+	print("SEHIR skor ", int(o.ilgi_k.skor()), " acik is ", o.firsat["liste"].size(), " uretilen ", o.firsat["seq"] - 1, " stok ", stoklar)
+	var say := {}
+	for e in o.defter:
+		for anahtar in ["FIRSAT", "Fırsat kaçtı", "AİLE", "KOMİSER", "RAKİP", "süre doldu", "Cevap vermedin", "Ağır bir darbe", "raflar", "kasadan", "ödemeyi kesti"]:
+			if e["metin"].contains(anahtar):
+				say[anahtar] = say.get(anahtar, 0) + 1
+	print("SAYIM ", say, " (defterde kalan kayitlar)")
 	print("kisisel ", o.kis, " un ", o.kis_k.taninma(), " ekip ", o.adamlar.size(), " zafer ", o.zf)
 	var sayac := {"good": 0, "bad": 0, "warn": 0}
 	for e in o.defter:
@@ -121,6 +137,8 @@ static func _bot(o: Node, bb: Dictionary) -> void:
 			if o.gorev_gor_var(i):
 				continue
 			var k: String = o.kontrol(i)
+			if k == "haraci" and not o.isy[i].get("pay", false):
+				o.tahsil_pay(i)
 			if k == "haraci" and o.isy[i]["birikim"] > 20:
 				o.gorev_ver(i, "topla")
 			elif k != "haraci" and k != "sahip":
@@ -171,6 +189,31 @@ static func _kotu(o: Node, bb: Dictionary) -> void:
 				o.gorev_ver(i, "topla")
 			elif k != "haraci" and k != "sahip":
 				o.gorev_ver(i, "haraclan")
+
+static func _ozen(o: Node) -> void:
+	if o.yol["bekleyen"] != "":
+		var id: String = o.yol["bekleyen"]
+		o.kart_k.hazirla(id)
+		var l: Array = o.kart_k.secenekler(id)
+		for n in l.size():
+			if l[n]["can"]:
+				o.kart_k.uygula(id, n)
+				break
+	for i in o.isy:
+		if o.isy[i]["sahip"]:
+			o.isl.ugra(i)
+			if o.isy[i].get("stok", 100.0) < 50.0:
+				o.isl.mal_al(i)
+
+static func _sureli(o: Node) -> void:
+	for e in o.firsat["liste"].duplicate():
+		if e["tip"] == "talep":
+			for s in o.ilgi_k.secenekler(e):
+				if s["can"]:
+					o.ilgi_k.cevapla(e["id"], s["id"])
+					break
+		elif o.firsat_k.acik(e) and o.vardiya.is_empty():
+			o.firsat_k.yap(e["id"])
 
 static func son_kayitlar(o: Node, n: int) -> void:
 	for e in o.defter.slice(maxi(0, o.defter.size() - n)):

@@ -13,6 +13,9 @@ const FIYAT_ITIBAR := [6.0, 0.0, -10.0]
 const PERSONEL_MAX := 2
 const MUHBIR_GIDER := 120
 const MUHBIR_KURULUM := 200
+const STOK_GUN := 7.0          # günlük mal tüketimi (100 dolu raf ~2 hafta)
+const IHMAL_GUN := 7           # bu kadar gün uğramazsan personel gevşer, çalar
+const USTA_SADAKAT := 65       # siparişi emanet edebileceğin personel
 
 var o: Node
 var rng: RandomNumberGenerator
@@ -28,6 +31,78 @@ func baslat(i: int) -> void:
 	r["fiyat"] = 1
 	r["personel"] = []
 	r["olay"] = {}
+	r["stok"] = 100.0
+	r["ugrama"] = _gun()
+	r["oto_mal"] = false
+
+# ---------- raf ve uğrama ----------
+func ugra(i: int) -> void:
+	var r: Dictionary = o.isy[i]
+	if r["sahip"]:
+		r["ugrama"] = _gun()
+
+func ihmal_gun(r: Dictionary) -> int:
+	return _gun() - int(r.get("ugrama", _gun()))
+
+func mal_bedeli(i: int) -> int:
+	return int(ceil(o.haftalik(i) * 0.8 * (100.0 - o.isy[i].get("stok", 100.0)) / 100.0))
+
+func mal_al(i: int, carp: float = 1.0) -> Dictionary:
+	var r: Dictionary = o.isy[i]
+	var b := int(ceil(mal_bedeli(i) * carp))
+	if b <= 0:
+		return o.hata("Raflar zaten dolu.")
+	if not o.harcama(b, "temiz"):
+		return o.hata("Mal için %s temiz para lazım." % o.para(b))
+	r["stok"] = 100.0
+	o.degisti.emit()
+	return o.tamam("Raflar doldu (%s)." % o.para(b))
+
+func usta(r: Dictionary) -> Dictionary:
+	for p in r["personel"]:
+		if p["sadakat"] >= USTA_SADAKAT:
+			return p
+	return {}
+
+func oto_mal_ayarla(i: int) -> Dictionary:
+	var r: Dictionary = o.isy[i]
+	if r.get("oto_mal", false):
+		r["oto_mal"] = false
+		o.degisti.emit()
+		return o.tamam("Siparişi artık sen vereceksin.")
+	var p := usta(r)
+	if p.is_empty():
+		return o.hata("Siparişi emanet edecek kadar sadık (%d+) personelin yok." % USTA_SADAKAT)
+	r["oto_mal"] = true
+	o.degisti.emit()
+	return o.tamam("%s mal bitince sipariş verecek; %%25 pahalıya gelir." % p["ad"])
+
+func _raf(i: int, r: Dictionary) -> void:
+	if not r.has("stok"):
+		r["stok"] = 100.0
+		r["ugrama"] = _gun()
+	var once: float = r["stok"]
+	r["stok"] = maxf(0.0, once - STOK_GUN)
+	if r.get("oto_mal", false):
+		if usta(r).is_empty():
+			r["oto_mal"] = false
+		elif r["stok"] < 25.0:
+			mal_al(i, 1.25)
+	if once >= 30.0 and r["stok"] < 30.0:
+		o.kayit("%s: raflar boşalıyor. Uğrayıp mal almazsan kasa kurur." % _ad(i), "warn")
+	var ih := ihmal_gun(r)
+	if ih == IHMAL_GUN + 1:
+		o.kayit("%s: bir haftadır uğramadın; dükkân başsız kaldı." % _ad(i), "warn")
+	if ih <= IHMAL_GUN:
+		return
+	r["itibar"] = maxf(0.0, r["itibar"] - (0.4 if not r["personel"].is_empty() else 1.5))
+	for p in r["personel"]:
+		if rng.randf() < 0.09 * clampf(1.2 - p["sadakat"] / 100.0, 0.1, 1.0):
+			var m := mini(int(o.temiz), int(o.haftalik(i) * rng.randf_range(0.3, 0.8)))
+			if m > 0:
+				o.temiz -= m
+				p["supheli"] = mini(100, p["supheli"] + 20)
+				o.kayit("%s: sen yokken kasadan $%d eksildi." % [_ad(i), m], "bad")
 
 func _ad(i: int) -> String:
 	return o.harita.yerler[i]["ad"]
@@ -63,6 +138,7 @@ func carpan(i: int) -> float:
 	var m: float = (0.35 + 0.0125 * r["itibar"]) * FIYAT_CARPAN[r["fiyat"]]
 	if olay_var(r):
 		m *= r["olay"]["carpan"]
+	m *= clampf(0.15 + r.get("stok", 100.0) / 35.0, 0.15, 1.0)
 	return m
 
 func gelir_yazi(i: int) -> String:
@@ -217,6 +293,7 @@ func gunluk() -> void:
 		r["itibar"] = clampf(r["itibar"] + (hedef - r["itibar"]) * 0.04, 0.0, 100.0)
 		if not r["olay"].is_empty() and _gun() >= r["olay"]["bitis"]:
 			r["olay"] = {}
+		_raf(i, r)
 		for p in r["personel"]:
 			p["supheli"] = maxi(0, p["supheli"] - 1) if p["ajan"] == "" else p["supheli"]
 			if p["ajan"] != "" and rng.randf() < 0.035:

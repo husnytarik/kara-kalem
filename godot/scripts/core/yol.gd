@@ -126,13 +126,16 @@ func gun() -> void:
 	if oyun.t >= y["bitis"]:
 		_donem_degis()
 	# kart çekimi
-	if y["bekleyen"] == "" and oyun.t >= y.get("sonraki", 0):
+	if y["bekleyen"] == "" and oyun.t >= y.get("sonraki", 0) and not oyun.ilgi_k.sakin():
 		var k: String = oyun.kart_k.cek()
 		if k != "":
 			y["bekleyen"] = k
 			y["son_kart"] = oyun.t
 			y["acilis"] = oyun.t + oyun.rng.randi_range(60, 1300)   # günün rastgele bir saatinde açılır
-			y["sonraki"] = oyun.t + oyun.rng.randi_range(2, 7 - mini(2, oyun.kart_k.seviye())) * oyun.DAY
+			y["son_cevap"] = y["acilis"] + oyun.DAY
+			y["ertele"] = false
+			var sik: int = 1 if oyun.ilgi_k.skor() >= 40.0 else 0
+			y["sonraki"] = oyun.t + oyun.rng.randi_range(2 - sik, 7 - mini(2, oyun.kart_k.seviye()) - sik) * oyun.DAY
 		else:
 			y["sonraki"] = oyun.t + oyun.rng.randi_range(1, 3) * oyun.DAY
 

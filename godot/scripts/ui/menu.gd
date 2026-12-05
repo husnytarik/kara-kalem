@@ -59,6 +59,13 @@ static func etiket(ebeveyn: Node, metin: String, boyut: int = 16, renk: Color = 
 	return l
 
 # ---------- kurulum ----------
+# Pencere arkadayken kare sayısı kısılır: fan boşuna dönmesin.
+func _notification(n: int) -> void:
+	if n == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		Engine.max_fps = 15
+	elif n == NOTIFICATION_APPLICATION_FOCUS_IN or n == NOTIFICATION_EXIT_TREE:
+		Engine.max_fps = int(ProjectSettings.get_setting("application/run/max_fps", 60))
+
 func _ready() -> void:
 	Engine.time_scale = 1.0
 	var args := OS.get_cmdline_user_args()

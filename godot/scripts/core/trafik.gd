@@ -112,8 +112,14 @@ func _process(delta: float) -> void:
 		s.append(_durum(_kav[j], 0) * 3 + _durum(_kav[j], 1))
 	if s == _son:
 		return
+	var once := _son
 	_son = s
-	_lamba_guncelle()
+	if once.size() != s.size():
+		_lamba_guncelle()
+		return
+	for j in s.size():   # yalnız rengi değişen kavşağın 8 başlığı yenilenir
+		if s[j] != once[j]:
+			_lamba_guncelle(j * 8, j * 8 + 8)
 
 func _gorsel_kur() -> void:
 	var kutu := BoxMesh.new()
@@ -163,6 +169,33 @@ func _gorsel_kur() -> void:
 	_mm_s = _lamba_mm(lamba, Color(1.0, 0.75, 0.1))
 	_mm_y = _lamba_mm(lamba, Color(0.15, 1.0, 0.35))
 	_lamba_guncelle()
+	_gecit_kur()
+
+# Kavşak ağızlarına 1920'ler usulü iki beyaz çizgili yaya geçidi.
+func _gecit_kur() -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for j in _kav:
+		for e in [[j["a"], j["wa"], j["wb"]], [j["b"], j["wb"], j["wa"]]]:
+			var t: Vector2 = e[0]
+			var n := Vector2(-t.y, t.x) * float(e[1]) * 0.5
+			for s in [-1.0, 1.0]:
+				for ara in [0.5, 2.3]:
+					var m: Vector2 = j["p"] + t * s * (float(e[2]) * 0.5 + ara)
+					var y := t * 0.09
+					var v := [m - n - y, m + n - y, m - n + y, m + n + y]
+					for k in [0, 1, 2, 2, 1, 3]:
+						st.set_normal(Vector3.UP)
+						st.add_vertex(Vector3(v[k].x, harita.yuk(v[k].x, v[k].y) + 0.125, v[k].y))
+	var mt := StandardMaterial3D.new()
+	mt.albedo_color = Color(0.72, 0.70, 0.62)
+	mt.roughness = 0.85
+	mt.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	mi.material_override = mt
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi)
 
 func _mm_ekle(mm: MultiMesh, mt: Material) -> void:
 	var mi := MultiMeshInstance3D.new()
@@ -185,9 +218,9 @@ func _lamba_mm(mesh: Mesh, renk: Color) -> MultiMesh:
 	_mm_ekle(mm, mt)
 	return mm
 
-func _lamba_guncelle() -> void:
+func _lamba_guncelle(bas_i: int = 0, son_i: int = -1) -> void:
 	var yok := Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO)
-	for i in _basliklar.size():
+	for i in range(bas_i, _basliklar.size() if son_i < 0 else son_i):
 		var h: Dictionary = _basliklar[i]
 		var d := _durum(_kav[h["j"]], h["eksen"])
 		var xf: Transform3D = h["xf"]

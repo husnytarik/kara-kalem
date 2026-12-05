@@ -3,7 +3,9 @@ extends Node3D
 # Ağ: data/yol_ag.json (yol eksenleri, ~2 m aralıklı noktalar). Kavşaklarda rastgele dönülür.
 const YAYA_SAYI := 60
 const ARABA_SAYI := 22
-const KALDIRIM := 2.2
+const Olcu := preload("res://scripts/core/yol_olcu.gd")
+const Araba := preload("res://scripts/core/araba_model.gd")
+const KALDIRIM := Olcu.KALDIRIM
 const MENZIL := 110.0
 const HUCRE := 8.0
 const Cubuk := preload("res://scripts/core/cubuk.gd")
@@ -52,7 +54,7 @@ func _agi_yukle() -> void:
 		if p.size() < 3:
 			continue
 		var yi := _yol.size()
-		_yol.append({"p": p, "w": float(y["w"])})
+		_yol.append({"p": p, "w": Olcu.asfalt(float(y["w"]))})
 		for i in p.size():
 			var key := Vector2i(int(floor(p[i].x / HUCRE)), int(floor(p[i].y / HUCRE)))
 			if not _hash.has(key):
@@ -78,39 +80,14 @@ func _gorselleri_kur() -> void:
 	_far_mat.emission_enabled = true
 	_far_mat.emission = Color(1, 0.85, 0.5)
 	_far_mat.emission_energy_multiplier = 0.0
-	var govde := BoxMesh.new()
-	govde.size = Vector3(1.9, 0.9, 4.4)
-	var kabin := BoxMesh.new()
-	kabin.size = Vector3(1.7, 0.75, 2.2)
-	var far := SphereMesh.new()
-	far.radius = 0.22
-	far.height = 0.44
-	var renkler := ["1c1c20", "2a3a2a", "4a1c1c", "3a3a44", "5a4a30", "20303f"]
+	var renkler := ["141416", "141416", "1c2c22", "42161a", "1a2436", "6a5c40", "2e2e34"]
 	for i in ARABA_SAYI:
 		var n := Node3D.new()
-		var m := StandardMaterial3D.new()
-		m.albedo_color = Color(renkler[i % renkler.size()])
-		m.roughness = 0.45
-		m.metallic = 0.3
-		var g := MeshInstance3D.new()
-		g.mesh = govde
-		g.material_override = m
-		g.position.y = 0.75
-		n.add_child(g)
-		var kb := MeshInstance3D.new()
-		kb.mesh = kabin
-		kb.material_override = m
-		kb.position = Vector3(0, 1.45, -0.2)
-		n.add_child(kb)
-		for sx in [-0.65, 0.65]:
-			var fl := MeshInstance3D.new()
-			fl.mesh = far
-			fl.material_override = _far_mat
-			fl.position = Vector3(sx, 0.8, 2.2)
-			n.add_child(fl)
+		var tip: String = Araba.TIPLER[i % Araba.TIPLER.size()]
+		n.add_child(Araba.araba(tip, Color(renkler[i % renkler.size()]), _far_mat))
 		n.visible = false
 		add_child(n)
-		_ajan.append({"n": n, "araba": true, "yol": -1, "s": 0.0, "yon": 1, "taraf": 1.0, "hiz": randf_range(7.0, 11.0),
+		_ajan.append({"n": n, "araba": true, "yol": -1, "s": 0.0, "yon": 1, "taraf": 1.0, "hiz": randf_range(6.0, 9.5),
 			"kay": Vector3.ZERO, "faz": 0.0, "bekle": 0.0, "serbest": 0.0, "yaw": 0.0, "id": i, "ad": _ad_uret()})
 
 # Ajanı oyuncunun yakınında rastgele bir yol noktasına koyar.
@@ -142,6 +119,8 @@ func _konum(a: Dictionary) -> Dictionary:
 	var yan: float
 	if a["araba"]:
 		yan = float(yl["w"]) * 0.25
+		if float(yl["w"]) >= Olcu.DORT_SERIT:
+			yan = float(yl["w"]) * (0.125 if int(a["id"]) % 2 == 0 else 0.375)
 	else:
 		yan = float(yl["w"]) * 0.5 + KALDIRIM * 0.5
 		sag *= signf(a["taraf"])
@@ -244,7 +223,7 @@ func _process(delta: float) -> void:
 					var fark: Vector3 = (b["n"] as Node3D).global_position - n.global_position
 					fark.y = 0
 					var d: float = fark.length()
-					if d < 7.0 and d > 0.01 and fark.dot(ileri) / d > 0.8:
+					if d < 7.0 and d > 0.01 and fark.dot(ileri) / d > 0.9:
 						hiz = 0.0
 						break
 			var ik: Dictionary = trafik.one_bak(Vector2(n.global_position.x, n.global_position.z), Vector2(ileri.x, ileri.z), 11.0)

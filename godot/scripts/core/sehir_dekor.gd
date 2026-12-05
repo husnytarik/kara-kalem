@@ -5,6 +5,7 @@ extends Node3D
 var harita: Node3D
 
 const Yukleme := preload("res://scripts/ui/yukleme.gd")
+const Olcu := preload("res://scripts/core/yol_olcu.gd")
 
 func _ready() -> void:
 	var f := FileAccess.open("res://data/sokak_ag.json", FileAccess.READ)
@@ -13,13 +14,19 @@ func _ready() -> void:
 	var d: Dictionary = JSON.parse_string(f.get_as_text())
 	for k in ["lamba", "agac"]:
 		d[k] = (d.get(k, []) as Array).filter(func(p): return Vector2(p[0], p[1]).distance_to(Vector2(74.0, 46.0)) > 19.0)
+	_yol_oku()
+	d["lamba"] = _kenara(d["lamba"], 0.55)
+	d["agac"] = _kenara(d["agac"], 1.45)
 	_su_kur()
 	Yukleme.nefes()
 	for g in d.get("iskele", []):
 		Yukleme.nefes()
 		var mi := MeshInstance3D.new()
 		var bm := BoxMesh.new()
-		bm.size = Vector3(g["w"], 1.0, g["d"])
+		var der: float = g["d"]
+		if is_equal_approx(g["renk"][2], 0.32):   # yol köprüsü: genişleyen cadde ve kaldırım sığsın
+			der += Olcu.EK + Olcu.KALDIRIM * 2.0 - 0.8
+		bm.size = Vector3(g["w"], 1.0, der)
 		mi.mesh = bm
 		var mt := StandardMaterial3D.new()
 		var c: Array = g["renk"]
@@ -32,24 +39,28 @@ func _ready() -> void:
 	var direk := CylinderMesh.new()
 	direk.top_radius = 0.12
 	direk.bottom_radius = 0.18
-	direk.height = 6.0
-	_coklu(direk, d.get("lamba", []), 3.0, Color(0.12, 0.12, 0.13), false)
+	direk.height = 5.0
+	_az_ucgen(direk, 6)
+	_coklu(direk, d.get("lamba", []), 2.5, Color(0.12, 0.12, 0.13), false, false)
 	var kafa := SphereMesh.new()
-	kafa.radius = 0.55
-	kafa.height = 1.1
-	_coklu(kafa, d.get("lamba", []), 6.3, Color(1.0, 0.85, 0.5), true)
+	kafa.radius = 0.28
+	kafa.height = 0.56
+	_az_ucgen(kafa, 8, 4)
+	_coklu(kafa, d.get("lamba", []), 5.2, Color(1.0, 0.85, 0.5), true, false)
 	Yukleme.nefes()
 	_isik_havuzlari(d.get("lamba", []))
 	Yukleme.nefes()
 	var govde := CylinderMesh.new()
 	govde.top_radius = 0.22
 	govde.bottom_radius = 0.3
-	govde.height = 3.0
-	_coklu(govde, d.get("agac", []), 1.5, Color(0.28, 0.2, 0.14), false)
+	govde.height = 2.6
+	_az_ucgen(govde, 6)
+	_coklu(govde, d.get("agac", []), 1.3, Color(0.28, 0.2, 0.14), false)
 	var tepe := SphereMesh.new()
-	tepe.radius = 2.4
-	tepe.height = 4.4
-	_coklu(tepe, d.get("agac", []), 4.6, Color(0.2, 0.38, 0.18), false)
+	tepe.radius = 1.6
+	tepe.height = 3.0
+	_az_ucgen(tepe, 10, 6)
+	_coklu(tepe, d.get("agac", []), 3.7, Color(0.2, 0.38, 0.18), false)
 
 # Gece lamba altında sıcak ışık havuzu + lamba başında hale (additive, MultiMesh). Parlaklık sokak.gd _atmosfer'den meta ile ayarlanır.
 func _isik_havuzlari(noktalar: Array) -> void:
@@ -66,7 +77,7 @@ func _isik_havuzlari(noktalar: Array) -> void:
 	var havuz := PlaneMesh.new()
 	havuz.size = Vector2(16, 16)
 	var hale := QuadMesh.new()
-	hale.size = Vector2(5, 5)
+	hale.size = Vector2(3.2, 3.2)
 	var mats: Array = []
 	for tur in 2:
 		var m := StandardMaterial3D.new()
@@ -89,7 +100,7 @@ func _isik_havuzlari(noktalar: Array) -> void:
 		for k in noktalar.size():
 			var x: float = noktalar[k][0]
 			var z: float = noktalar[k][1]
-			var y: float = harita.yuk(x, z, false) + (0.25 if tur == 0 else 6.3)
+			var y: float = harita.yuk(x, z, false) + (0.25 if tur == 0 else 5.2)
 			mm.set_instance_transform(k, Transform3D(Basis.IDENTITY, Vector3(x, y, z)))
 		var mi := MultiMeshInstance3D.new()
 		mi.multimesh = mm
@@ -97,7 +108,53 @@ func _isik_havuzlari(noktalar: Array) -> void:
 		add_child(mi)
 	harita.set_meta("lamba_mat", mats)
 
-func _coklu(mesh: Mesh, noktalar: Array, yuk: float, renk: Color, isik: bool) -> void:
+var _yol_hash := {}   # 16 m hücre -> Array[[eksen noktası, yarım asfalt]]
+
+func _yol_oku() -> void:
+	var f := FileAccess.open("res://data/yol_ag.json", FileAccess.READ)
+	if f == null:
+		return
+	for y in JSON.parse_string(f.get_as_text()):
+		var h := Olcu.asfalt(float(y["w"])) * 0.5
+		for q in y["pts"]:
+			var m := Vector2(q[0], q[1])
+			var k := Vector2i(floori(m.x / 16.0), floori(m.y / 16.0))
+			if not _yol_hash.has(k):
+				_yol_hash[k] = []
+			_yol_hash[k].append([m, h])
+
+# Direk ve ağaçları genişleyen asfaltın dışına, kaldırıma iter; kavşak içinde kalanı atar.
+func _kenara(noktalar: Array, pay: float) -> Array:
+	var out: Array = []
+	for q in noktalar:
+		var m := Vector2(q[0], q[1])
+		var temiz := false
+		for tur in 3:
+			var en := 0.0
+			var itme := Vector2.ZERO
+			var k := Vector2i(floori(m.x / 16.0), floori(m.y / 16.0))
+			for dx in range(-1, 2):
+				for dz in range(-1, 2):
+					for e in _yol_hash.get(k + Vector2i(dx, dz), []):
+						var fark: Vector2 = m - (e[0] as Vector2)
+						var eksik: float = float(e[1]) + pay - fark.length()
+						if eksik > en and fark.length() > 0.05:
+							en = eksik
+							itme = fark.normalized() * eksik
+			if en < 0.15:
+				temiz = true
+				break
+			m += itme
+		if temiz and m.distance_to(Vector2(q[0], q[1])) < 4.0:
+			out.append([m.x, m.y])
+	return out
+
+# Binlerce kopya çizilir: varsayılan küre (4000+ üçgen) ekran kartını boşuna yorar.
+func _az_ucgen(m: PrimitiveMesh, dilim: int, halka: int = 0) -> void:
+	m.set("radial_segments", dilim)
+	m.set("rings", halka)
+
+func _coklu(mesh: Mesh, noktalar: Array, yuk: float, renk: Color, isik: bool, golge: bool = true) -> void:
 	var m := StandardMaterial3D.new()
 	m.albedo_color = renk
 	m.roughness = 0.9
@@ -116,6 +173,8 @@ func _coklu(mesh: Mesh, noktalar: Array, yuk: float, renk: Color, isik: bool) ->
 		mm.set_instance_transform(k, Transform3D(Basis.IDENTITY, Vector3(x, harita.yuk(x, z, false) + yuk, z)))
 	var mi := MultiMeshInstance3D.new()
 	mi.multimesh = mm
+	if not golge:
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
 
 # Göl ve nehir: tek büyük saydam su düzlemi (arazi suyun altında çukur kalır).

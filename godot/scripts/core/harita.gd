@@ -21,10 +21,6 @@ func _ready() -> void:
 	_arazi = get_node("Arazi")
 	_bolgeleri_oku()
 	# Sokak donanımı (köprü/iskele güverteleri, su, lamba, ağaç) yol bulmadan ÖNCE kurulur.
-	var yollar := Node3D.new()
-	yollar.set_script(load("res://scripts/core/yol_seritleri.gd"))
-	yollar.harita = self
-	add_child(yollar)
 	Yukleme.nefes(0.3)
 	var dekor := Node3D.new()
 	dekor.set_script(load("res://scripts/core/sehir_dekor.gd"))
@@ -49,6 +45,10 @@ func _ready() -> void:
 	for n in get_tree().get_nodes_in_group("iskele"):
 		var m := n as MeshInstance3D
 		_iskeleler.append(m.global_transform * m.mesh.get_aabb())
+	var yollar := Node3D.new()   # köprü güverteleri bilindikten sonra: asfalt köprünün üstünden geçer
+	yollar.set_script(load("res://scripts/core/yol_seritleri.gd"))
+	yollar.harita = self
+	add_child(yollar)
 	_izgara_kur()
 
 func _bolgeleri_oku() -> void:

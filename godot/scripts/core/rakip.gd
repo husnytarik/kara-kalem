@@ -459,7 +459,7 @@ func _sokak_hayati(f: String) -> void:
 
 # Oyuncu bir yerde nüfuz kuruyorsa, saldırgan aileler onu sıkıştırır: nüfuz kemirir, gerginlik yükseltir, savaş açar.
 func _baski(f: String) -> void:
-	if oyun.koz_k.kalkan_var(f):
+	if oyun.koz_k.kalkan_var(f) or oyun.ilgi_k.sakin():
 		return
 	var d: Dictionary = fk(f)
 	if d["kasa"] < 100.0 or d["moral"] < 30.0:

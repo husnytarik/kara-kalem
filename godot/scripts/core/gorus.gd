@@ -29,6 +29,7 @@ var _tex: ImageTexture
 var _mi: MeshInstance3D
 var _sure := 0.0
 var _kutular: Array = []
+var _kutu_izgara := {}      # 24 m hücre -> o hücreye değen kutu sıraları (her ışında 2000 kutu taranmasın)
 var _faz := 0
 var _bu_tur := {}
 var _d := PackedByteArray()      # doku verisi (RG8), kalıcı: yalnızca değişen hücreler yazılır
@@ -176,9 +177,18 @@ func _isaretle(p: Vector3) -> void:
 func _bina_isaretle(p: Vector3) -> void:
 	if _kutular.is_empty():
 		_kutular = harita.yerler.map(func(y): return y["aabb"]) + harita.dolgu
-	var kutular := _kutular
-	for i in kutular.size():
-		var a: AABB = kutular[i]
+		for i in _kutular.size():
+			var b: AABB = _kutular[i]
+			for hx in range(floori((b.position.x - 2.0) / 24.0), floori((b.end.x + 2.0) / 24.0) + 1):
+				for hz in range(floori((b.position.z - 2.0) / 24.0), floori((b.end.z + 2.0) / 24.0) + 1):
+					var h := Vector2i(hx, hz)
+					if not _kutu_izgara.has(h):
+						_kutu_izgara[h] = PackedInt32Array()
+					var l: PackedInt32Array = _kutu_izgara[h]
+					l.append(i)
+					_kutu_izgara[h] = l
+	for i in _kutu_izgara.get(Vector2i(floori(p.x / 24.0), floori(p.z / 24.0)), PackedInt32Array()):
+		var a: AABB = _kutular[i]
 		if p.x >= a.position.x - 2.0 and p.x <= a.end.x + 2.0 and p.z >= a.position.z - 2.0 and p.z <= a.end.z + 2.0:
 			if _bu_tur.has(i):
 				return

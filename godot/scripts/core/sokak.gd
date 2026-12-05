@@ -23,6 +23,13 @@ var gorus: Node3D
 const Yukleme := preload("res://scripts/ui/yukleme.gd")
 var _adam_gorsel := {}   # adam id -> Node3D (haritada yürüyen adam)
 
+# Pencere arkadayken kare sayısı kısılır: fan boşuna dönmesin.
+func _notification(n: int) -> void:
+	if n == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		Engine.max_fps = 15
+	elif n == NOTIFICATION_APPLICATION_FOCUS_IN or n == NOTIFICATION_EXIT_TREE:
+		Engine.max_fps = int(ProjectSettings.get_setting("application/run/max_fps", 60))
+
 func _ready() -> void:
 	for a in OS.get_cmdline_user_args():   # doğrulama: --profil=koken,aile,gecmis,yas,ad (menüyü atlar)
 		if a.begins_with("--profil="):
@@ -135,7 +142,7 @@ func _ready() -> void:
 	_ipucu.modulate = Color("d6c49c")
 	hud.add_child(_ipucu)
 	var yardim := Label.new()
-	yardim.text = "Sol tık: git/binaya gir/kovala · Sağ tık: bina-adam bilgisi · Sağ tık sürükle: döndür · Tekerlek: yakınlaş · WASD: kaydır · C: ortala · Boşluk: duraklat · V: sis aç/kapa · 1/2/3: hız · B: mahalle · T: adamlar · F: defter · H: eve git · J: işe git · F6: kaydet · F9: yükle · F11: tam ekran"
+	yardim.text = "Sol tık: git/binaya gir/kovala · Sağ tık: bina-adam bilgisi · Sağ tık sürükle: döndür · Tekerlek: yakınlaş · WASD: kaydır · C: ortala · Boşluk: duraklat · V: sis aç/kapa · 1/2/3: hız · B: mahalle · T: adamlar · F: defter · H: eve git · J: işe git · O: süreli işe git · F6: kaydet · F9: yükle · F11: tam ekran"
 	yardim.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
 	yardim.offset_left = 205
 	yardim.offset_top = -26
@@ -415,6 +422,27 @@ func bina_git(i: int) -> void:
 	_mesai_hedef = -1
 
 var _mesai_hedef := -1   # varınca mesaisi kendiliğinden başlayacak iş yeri
+var _firsat_sira := 0
+
+# O: süreli işlerin yerine yürü (bastıkça sıradaki).
+func firsata_git() -> void:
+	var l: Array = oyun.firsat_k.liste().duplicate()
+	if l.is_empty():
+		oyun.kayit("Şu an süreli bir iş yok.", "info")
+		return
+	l.sort_custom(func(a, b): return a["son"] < b["son"])
+	firsat_git(l[_firsat_sira % l.size()])
+	_firsat_sira += 1
+
+func firsat_git(e: Dictionary) -> void:
+	var i: int = e["bina"]
+	if oyuncu.iceride == i:
+		arayuz.bina_ac(i)
+		return
+	arayuz.kapat()
+	bina_git(i)
+	hiz_ayarla(_hiz)
+	oyun.kayit("%s için yola çıktın (%s, yol ~%s)." % [oyun.firsat_k.ad(e), harita.yerler[i]["ad"], _yol_suresi(harita.yerler[i]["pos"])], "info")
 
 # İş yerine yürü (J). Mesai saatinde yola çıktıysan varınca mesai başlar; zaten içerideysen hemen.
 func ise_git() -> Dictionary:
@@ -574,6 +602,8 @@ func _unhandled_input(e: InputEvent) -> void:
 					oyuncu.git(harita.serbest_nokta(oyun.harita.yerler[oyun._ev]["pos"]))
 					_gir_bina = oyun._ev
 					_mesai_hedef = -1
+			KEY_O:
+				firsata_git()
 			KEY_J:
 				var r: Dictionary = ise_git()
 				if not r["ok"]:
@@ -786,6 +816,9 @@ func _process(delta: float) -> void:
 	Input.set_default_cursor_shape(Input.CURSOR_POINTING_HAND if (tikla_i >= 0 or (not gh.is_empty() and not arayuz.modal)) else Input.CURSOR_ARROW)
 	_oy_etiket.visible = oyuncu.iceride < 0
 	oyun.ic_mekan = oyuncu.iceride
+	oyun.oyuncu_pos = oyun.harita.yerler[oyuncu.iceride]["pos"] if oyuncu.iceride >= 0 else oyuncu.global_position
+	if oyun.ic_mekan >= 0 and oyun.isy.has(oyun.ic_mekan):
+		oyun.isl.ugra(oyun.ic_mekan)
 	var yz := "%s · %d kişi" % [oyun.profil.get("ad", "Sen"), 1 + oyun.bos_adamlar().size()]
 	if yz != _oy_yz:
 		_oy_yz = yz
@@ -1031,6 +1064,7 @@ func _cevre() -> void:
 	sun.rotation_degrees = Vector3(-50, -30, 0)
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 400.0
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS   # 4 bölme sahneyi 4 kez daha çizdiriyordu
 	_gunes = sun
 	add_child(sun)
 
@@ -1375,6 +1409,29 @@ func _ekran_cek(arg: String) -> void:
 			oyun.kis["yorgun"] = 48.0
 			oyun.kis["stres"] = 41.0
 			arayuz.durum_ac()
+		elif p[1] == "sureli" or p[1] == "sureli_ic" or p[1] == "kart":
+			if p[1] == "kart":
+				oyun.yol["bekleyen"] = "dolan"
+				oyun.yol["acilis"] = oyun.t
+				oyun.yol["son_cevap"] = oyun.t + oyun.DAY
+				arayuz.kart_ac("dolan")
+			else:
+				var si: int = oyun.firsat_k.yakin_isyeri()
+				oyun.isy[si]["sahip"] = true
+				oyun.isy[si]["bos"] = false
+				oyun.isl.baslat(si)
+				oyun.isy[si]["stok"] = 22.0
+				oyun.ilgi_k.talep("mafya")
+				oyun.firsat_k.uret()
+				oyun.firsat_k.ekle({"tip": "firsat", "tur": "mal", "bina": si, "bas": oyun.t, "son": oyun.t + 170, "olcek": 1.0})
+				oyun.yol["bekleyen"] = "dolan"
+				oyun.yol["ertele"] = true
+				oyun.yol["acilis"] = oyun.t
+				oyun.yol["son_cevap"] = oyun.t + oyun.DAY
+				oyun.temiz = 400.0
+				if p[1] == "sureli_ic":
+					oyuncu.gir(si)
+					arayuz.bina_ac(si)
 		elif p[1] == "ev":
 			oyuncu.gir(oyun._ev)
 			arayuz.bina_ac(oyun._ev)

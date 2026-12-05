@@ -28,12 +28,20 @@ func _draw() -> void:
 	var isyeri: int = int(oyun.mes["is"].get("bina", -1))
 	if isyeri >= 0:
 		_isaret(isyeri, "İş (J) · %d m" % int(_uzaklik(isyeri)), Color("8cc4f5"), true, 34.0)
+	var sira := 0
+	for e in oyun.firsat_k.liste():
+		var b: int = e["bina"]
+		var kalan: String = oyun.firsat_k.sure_yazi((e["bas"] if oyun.t < e["bas"] else e["son"]) - oyun.t)
+		var talep: bool = e["tip"] == "talep"
+		var on := "TALEP" if talep else ("FIRSAT" if oyun.t < e["bas"] else "ŞİMDİ")
+		sira += 1
+		_isaret(b, "%s · %s" % [on, kalan], Color("ff7a60") if talep else Color("9fe08a"), false, 34.0 + 30.0 * sira, true)
 
 func _uzaklik(i: int) -> float:
 	return sokak.oyuncu.global_position.distance_to(oyun.harita.yerler[i]["pos"])
 
 # ic: kenar oku alan içine bu kadar çekilir (ev oku ile üst üste binmesin).
-func _isaret(i: int, yazi: String, renk: Color, is_mi: bool, ic: float) -> void:
+func _isaret(i: int, yazi: String, renk: Color, is_mi: bool, ic: float, unlem: bool = false) -> void:
 	var kam: Camera3D = sokak.kamera.kamera()
 	if kam == null:
 		return
@@ -43,6 +51,8 @@ func _isaret(i: int, yazi: String, renk: Color, is_mi: bool, ic: float) -> void:
 	var p := kam.unproject_position(dunya)
 	var arkada := kam.is_position_behind(dunya)
 	var alan := Rect2(KENAR, UST, boy.x - 2.0 * KENAR - 360.0, boy.y - UST - KENAR - 40.0)   # sağ panelin soluna kadar
+	if unlem:
+		alan = alan.grow_individual(-290.0, 0.0, 0.0, 0.0)   # sol kutuların üstüne binmesin
 	if alan.size.x <= 0.0 or alan.size.y <= 0.0:
 		return
 	var font := ThemeDB.fallback_font
@@ -50,7 +60,12 @@ func _isaret(i: int, yazi: String, renk: Color, is_mi: bool, ic: float) -> void:
 		var s := 1.0 + 0.08 * sin(_zaman * 4.0)
 		var ust := p + Vector2(0, -6)
 		var koyu := Color(0.1, 0.08, 0.05)
-		if is_mi:
+		if unlem:
+			# süreli iş: köşegen levha ve ünlem
+			draw_colored_polygon(PackedVector2Array([ust + Vector2(0, -15) * s, ust + Vector2(14, 0) * s, ust + Vector2(0, 15) * s, ust + Vector2(-14, 0) * s]), renk)
+			draw_rect(Rect2(ust + Vector2(-2, -8) * s, Vector2(4, 10) * s), koyu)
+			draw_rect(Rect2(ust + Vector2(-2, 5) * s, Vector2(4, 4) * s), koyu)
+		elif is_mi:
 			# iş simgesi: evrak çantası
 			draw_rect(Rect2(ust + Vector2(-6, -11) * s, Vector2(12, 7) * s), renk, false, 3.0)
 			draw_rect(Rect2(ust + Vector2(-13, -6) * s, Vector2(26, 19) * s), renk)

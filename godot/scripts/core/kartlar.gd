@@ -377,6 +377,72 @@ func uygula(id: String, n: int) -> Dictionary:
 	oyun.degisti.emit()
 	return r
 
+# ---------- süre ----------
+func kalan_dk() -> int:
+	var y: Dictionary = oyun.yol
+	return int(y.get("son_cevap", int(y.get("acilis", oyun.t)) + oyun.DAY)) - oyun.t
+
+func sure_kontrol() -> void:
+	if oyun.yol["bekleyen"] != "" and kalan_dk() <= 0:
+		sus()
+
+# Cevapsız kalan kart: susmanın da bedeli var.
+func sus() -> void:
+	var y: Dictionary = oyun.yol
+	var id: String = y["bekleyen"]
+	hazirla(id)
+	var K: RefCounted = oyun.kis_k
+	var B: Dictionary = oyun.bolge[_bolge] if _bolge != "" else {}
+	var dukkan: Array = oyun.isy.keys().filter(func(i): return oyun.isy[i]["sahip"] and oyun.isy[i].has("itibar"))
+	var m := "Cevap vermedin; fırsat kaçtı, laf yayıldı."
+	var tur := "warn"
+	K.stres_ekle(8.0)
+	match id:
+		"dolan":
+			_dosya(12.0)
+			m = "Dolan'ı bekletmek hakaret sayıldı: dosyan kabardı."
+			tur = "bad"
+		"muhbir", "gazeteci":
+			_dosya(8.0)
+			m = "Sen susunca başkaları konuştu: dosyan kabardı."
+		"baskin":
+			var al: float = oyun.kirli * 0.35
+			oyun.kirli -= al
+			_dosya(8.0)
+			oyun.ilgi_k.darbe()
+			m = "İhbarı ciddiye almadın: baskında %s gitti." % oyun.para(al)
+			tur = "bad"
+		"tefeci":
+			if oyun.borc.get("ana", 0.0) > 0.0:
+				oyun.borc["ana"] *= 1.1
+			m = "Tefeci cevapsız kalmayı sevmez: borcuna %10 bindi."
+			tur = "bad"
+		"adamlar":
+			for a in oyun.adamlar:
+				a["sadakat"] = maxf(0.0, oyun.a_sad(a) - 12.0)
+			m = "Adamlar cevap alamadı: sadakatleri düştü."
+			tur = "bad"
+		"ittifak":
+			oyun.ofke[_aile] = minf(100.0, oyun.ofke[_aile] + 10.0)
+			m = "%s teklifine dönmemeni küstahlık saydı." % _fad()
+		"koruma", "ruhsat", "rakipesnaf":
+			if not dukkan.is_empty():
+				var i: int = dukkan[oyun.rng.randi() % dukkan.size()]
+				var r: Dictionary = oyun.isy[i]
+				r["itibar"] = maxf(0.0, r["itibar"] - 15.0)
+				r["olay"] = {"tur": id, "ad": {"koruma": "Camlar indirildi", "ruhsat": "Mühürlendi", "rakipesnaf": "Müşteri karşıya geçti"}[id], "bitis": oyun.t / oyun.DAY + 5, "carpan": 0.5 if id == "rakipesnaf" else 0.0}
+				m = "Sustun, bedeli dükkâna kesildi: %s (%s)." % [oyun.harita.yerler[i]["ad"], r["olay"]["ad"].to_lower()]
+				tur = "bad"
+				oyun.ilgi_k.darbe()
+		_:
+			if not B.is_empty():
+				B["sev"] = clampf(B["sev"] - 3.0, 0, 100)
+				m = "Cevap vermedin; %s'da laf yayıldı, sevgin düştü." % _bad(_bolge)
+	y["bekleyen"] = ""
+	y["cool"][id] = oyun.t + 12 * oyun.DAY
+	oyun.kayit("%s — süre doldu. %s" % [baslik(id), m], tur)
+	oyun.degisti.emit()
+
 func _r(m: String, t: String = "info") -> Dictionary:
 	return {"metin": m, "tur": t}
 

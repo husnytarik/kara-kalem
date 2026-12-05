@@ -170,7 +170,7 @@ func mesai_engeli() -> String:
 	var sa: int = oyun.tarih()["saat"]
 	if sa < 7 or sa > 16:
 		return "Mesai 07:00–16:00 arası başlar."
-	return ""
+	return oyun.kis_k.calisma_engeli()
 
 # İş yerinde mesaiyi başlat (arayüz yakınlığı denetler)
 # yoldan: mesai saatinde işe doğru yola çıkıldıysa geç varılsa da mesai başlar.
@@ -178,7 +178,7 @@ func mesai_baslat(i: int, yoldan: bool = false) -> Dictionary:
 	var I: Dictionary = oyun.mes["is"]
 	if I.is_empty() or I.get("bina", -1) != i:
 		return oyun.hata("Burası senin iş yerin değil.")
-	var engel := "" if yoldan else mesai_engeli()
+	var engel: String = oyun.kis_k.calisma_engeli() if yoldan else mesai_engeli()
 	if engel != "":
 		return oyun.hata(engel)
 	oyun.vardiya = {"bina": i, "bitis": oyun.t + oyun.VARDIYA_DK, "ucret": mesai_ucret(), "meslek": true}
