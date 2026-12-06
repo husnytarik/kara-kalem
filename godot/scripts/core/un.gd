@@ -76,7 +76,7 @@ func ekle(e: String, d: float) -> void:
 	oyun.un[e] = clampf(oyun.un[e] + d, -50.0, 100.0)
 
 func bagis() -> Dictionary:
-	if not oyun.harcama(BAGIS_FIYAT, "temiz"):
+	if not oyun.harcama(BAGIS_FIYAT, "temiz", "Hayır ve ün"):
 		return oyun.hata("Temiz para yetmiyor (%s)." % oyun.para(BAGIS_FIYAT))
 	ekle("sevgi", 4.0)
 	ekle("saygi", 1.5)

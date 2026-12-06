@@ -67,6 +67,7 @@ func kapat(id: int, yol: String) -> Dictionary:
 		var p := tazminat_olasilik(k["agirlik"])
 		if oyun.rng.randf() < p:
 			var m: float = 200.0 * k["agirlik"]
+			oyun.kal("Kara defter")
 			oyun.kirli += m
 			_kapat(id)
 			u["iliski"] -= 5
@@ -80,7 +81,7 @@ func kapat(id: int, yol: String) -> Dictionary:
 	if yol == "hesap":
 		if oyun.adamlar.is_empty():
 			return oyun.hata("Hesaplaşmak için ekipte adam olmalı.")
-		if not oyun.harcama(HESAP_BEDEL, "kirli"):
+		if not oyun.harcama(HESAP_BEDEL, "kirli", "Kara defter"):
 			return oyun.hata("Kirli para yetmiyor ($%d)." % int(HESAP_BEDEL))
 		_kapat(id)
 		oyun.uye_oldu(u["uid"])

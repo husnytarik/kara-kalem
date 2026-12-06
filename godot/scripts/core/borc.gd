@@ -27,6 +27,7 @@ func ode(miktar: float) -> Dictionary:
 		return oyun.hata("Ödenecek borç yok.")
 	if oyun.temiz < m:
 		return oyun.hata("Temiz paran yetmiyor.")
+	oyun.kal("Borç ödemesi")
 	oyun.temiz -= m
 	b["ana"] -= m
 	oyun.kayit("Borçtan %s erken ödendi." % oyun.para(m), "good")
@@ -47,6 +48,7 @@ func ay() -> void:
 	b["ana"] *= 1.0 + FAIZ
 	var pay := minf(b["taksit"], b["ana"])
 	if oyun.temiz >= pay:
+		oyun.kal("Borç taksiti")
 		oyun.temiz -= pay
 		b["ana"] -= pay
 		oyun.kayit("BORÇ: taksit %s ödendi · kalan %s." % [oyun.para(pay), oyun.para(b["ana"])], "info")

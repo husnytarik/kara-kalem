@@ -27,6 +27,8 @@ func ad(f: String) -> String:
 func ekle(a: String, b: String, p: float, neden: String = "") -> void:
 	if a == "" or b == "" or a == b:
 		return
+	if p > 0.0 and ((a == "oyuncu" and oyun.rakip_k.ittifak_var(b)) or (b == "oyuncu" and oyun.rakip_k.ittifak_var(a))):
+		return
 	var g := _kayit(a, b)
 	g["puan"] += p
 	if g["savas"] == 0 and g["puan"] >= ESIK:

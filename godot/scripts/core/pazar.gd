@@ -73,7 +73,7 @@ func tut(i: int, idx: int) -> Dictionary:
 	if oyun.adamlar.size() >= oyun.EKIP_MAX:
 		return oyun.hata("Ekip dolu (en fazla %d)." % oyun.EKIP_MAX)
 	var c: Dictionary = l[idx]
-	if not oyun.harcama(c["fiyat"], "kirli"):
+	if not oyun.harcama(c["fiyat"], "kirli", "Adam tutma"):
 		return oyun.hata("Para yetmiyor ($%d)." % int(c["fiyat"]))
 	oyun._sayac += 1
 	var a := {"id": oyun._sayac, "ad": c["ad"], "yumruk": c["yumruk"], "bicak": c["bicak"], "zeka": c["zeka"],

@@ -40,6 +40,9 @@ static func calistir(o: Node, mod: String, gun: int, sk: Node = null) -> void:
 		elif mod == "kotu":
 			_kotu(o, bina_bolge)
 			_isler(o)
+		elif mod == "viski":
+			_viski(o, d)
+			_sureli(o)
 		elif mod == "isci":
 			if d == 0:
 				o.kirli = 900.0
@@ -87,6 +90,7 @@ static func calistir(o: Node, mod: String, gun: int, sk: Node = null) -> void:
 	print("borc ", o.borc, " kira_borc ", o.kira_borc, " meslek ", o.mes["is"], " beceri ", o.mes["beceri"], " isletme ", o.mes["isletme"].keys())
 	var stoklar: Array = o.isy.values().filter(func(r): return r["sahip"]).map(func(r): return int(r.get("stok", 100.0)))
 	print("SEHIR skor ", int(o.ilgi_k.skor()), " acik is ", o.firsat["liste"].size(), " uretilen ", o.firsat["seq"] - 1, " stok ", stoklar)
+	print("POL kurulu ", o.pol["kurulu"], " satis ", int(o.pol["satis"]), " pay ", int(o.pol.get("pay", 0.0)), " stok ", int(o.pol["stok"]), " iz ", int(o.pol["iz"]), " gizli ", o.pol["gizli"], " aylik ", o.pol["aylik"])
 	var say := {}
 	for e in o.defter:
 		for anahtar in ["FIRSAT", "Fırsat kaçtı", "AİLE", "KOMİSER", "RAKİP", "süre doldu", "Cevap vermedin", "Ağır bir darbe", "raflar", "kasadan", "ödemeyi kesti"]:
@@ -189,6 +193,30 @@ static func _kotu(o: Node, bb: Dictionary) -> void:
 				o.gorev_ver(i, "topla")
 			elif k != "haraci" and k != "sahip":
 				o.gorev_ver(i, "haraclan")
+
+# Kaçak içki yolu: bodrum imalathanesi, Dolan'a aylık, gizli oda; baskın öncesi malı saklar.
+static func _viski(o: Node, d: int) -> void:
+	if d == 0:
+		o.kirli += 900.0   # başlangıç sermayesi (gerçekte haraç ve işlerden birikir)
+	if o.adamlar.is_empty() and o.kirli + o.temiz >= 80:
+		o.adam_tut()
+	if not o.pol["kurulu"] and o.kirli >= 400:
+		o.polis.kur()
+		o.polis.hacim_ayarla(30)
+	if o.pol["kurulu"]:
+		if not o.pol["gizli"] and o.kirli >= 700:
+			o.polis.gizli_oda()
+		if not o.pol["aylik"] and o.kirli >= 250:
+			o.polis.aylik_ver(true)
+		if o.pol["baskin"] != 0 and o.pol["stok"] > 0.0:
+			o.polis.sakla()
+		if o.arama >= 40.0 and o.kirli >= 200:
+			o.polis.rusvet(200.0)
+		var ev := 0
+		for i in o.isy:
+			if o.isy[i]["sahip"] or o.isy[i]["haracli"]:
+				ev += 1
+		o.polis.hacim_ayarla(int(round(o.polis.TALEP * (1.0 + 0.1 * ev))))   # talebe göre üret, fazlası çürür
 
 static func _ozen(o: Node) -> void:
 	if o.yol["bekleyen"] != "":

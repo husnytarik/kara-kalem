@@ -46,7 +46,7 @@ func gun() -> void:
 	var s := skor()
 	if _talep_sayisi() >= (2 if s >= 60.0 else 1):
 		return
-	if rng.randf() >= clampf((s - 8.0) * 0.0045, 0.0, 0.34):
+	if rng.randf() >= clampf((s - 8.0) * 0.0035, 0.0, 0.2):
 		return
 	var dk := _dukkanlar()
 	var havuz := {"mafya": 3.0, "polis": 0.8 + o.arama / 18.0}
@@ -77,6 +77,8 @@ func talep(tur: String) -> void:
 				return
 			var hk: String = o.hakim_of(o.harita.yerler[bina]["bolge"])
 			aile = hk if hk != "" and hk != "oyuncu" else o.NPC[rng.randi() % o.NPC.size()]
+			if o.rakip_k.ittifak_var(aile):
+				return
 			bedel = int(clampf(servet * 0.1, 25.0, 600.0))
 		"polis":
 			bina = o.firsat_k.yakin_isyeri([], 200.0)
@@ -121,7 +123,7 @@ func cevapla(id: int, secim: String) -> Dictionary:
 		return o.hata("Bu iş kapandı.")
 	var m := ""
 	if secim == "ode":
-		if not o.harcama(e["bedel"], "kirli"):
+		if not o.harcama(e["bedel"], "kirli", "Talepler"):
 			return o.hata("Para yetmiyor (%s)." % o.para(e["bedel"]))
 		match e["tur"]:
 			"mafya":
@@ -160,19 +162,19 @@ func bedel_ode(e: Dictionary, neden: String) -> void:
 		"mafya":
 			if r.get("sahip", false):
 				var tamir: float = minf(o.temiz + o.kirli, e["bedel"] * 0.8)
-				o.harcama(tamir, "kirli")
+				o.harcama(tamir, "kirli", "Talepler")
 				r["itibar"] = maxf(0.0, r.get("itibar", 50.0) - 20.0)
 				r["olay"] = {"tur": "baski", "ad": "Cam çerçeve indirildi", "bitis": o.t / o.DAY + 4, "carpan": 0.0}
 				o.kayit("%s: %s adamları %s'ı dağıttı. 4 gün kapalı, tamirat %s." % [neden, o.FAK[e["aile"]]["ad"], o.firsat_k.yer_ad(e), o.para(tamir)], "bad")
 			else:
 				var al: float = minf((o.temiz + o.kirli) * 0.25, 400.0)
-				o.harcama(al, "kirli")
+				o.harcama(al, "kirli", "Talepler")
 				o.kis_k.yara_ekle(22.0)
 				o.kis_k.stres_ekle(18.0)
 				o.kayit("%s: %s adamları yolunu kesti, dövdü ve %s aldı." % [neden, o.FAK[e["aile"]]["ad"], o.para(al)], "bad")
 		"polis":
 			var ceza: float = minf(o.temiz + o.kirli, e["bedel"] * 2.0)
-			o.harcama(ceza, "kirli")
+			o.harcama(ceza, "kirli", "Talepler")
 			o.arama = minf(100.0, o.arama + 14.0)
 			o.kis_k.stres_ekle(12.0)
 			o.kayit("%s: polis kapıya dayandı, %s ceza kesti ve dosyanı kabarttı." % [neden, o.para(ceza)], "bad")

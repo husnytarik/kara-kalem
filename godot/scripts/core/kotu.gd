@@ -36,6 +36,7 @@ func tefeci_al(m: float) -> Dictionary:
 	if float(k["tef"]) + m > TEF_LIMIT:
 		return oyun.hata("Tefeci en fazla %s borç verir." % oyun.para(TEF_LIMIT))
 	k["tef"] = float(k["tef"]) + m
+	oyun.kal("Soygun")
 	oyun.kirli += m
 	oyun.kayit("Tefeciden %s aldın. Aylık %%%d faiz işler; kimse sormaz, ama unutmaz." % [oyun.para(m), int(TEF_FAIZ * 100.0)], "warn")
 	oyun.degisti.emit()
@@ -46,7 +47,7 @@ func tefeci_ode(m: float) -> Dictionary:
 	var x: float = minf(m, float(k["tef"]))
 	if x <= 0.0:
 		return oyun.hata("Tefeciye borcun yok.")
-	if not oyun.harcama(x, "kirli"):
+	if not oyun.harcama(x, "kirli", "Kumar, tefeci, soygun"):
 		return oyun.hata("Para yetmiyor.")
 	k["tef"] = float(k["tef"]) - x
 	if k["tef"] < 1.0:
@@ -65,12 +66,13 @@ func kumar(bahis: float) -> Dictionary:
 		k["kumar_say"] = 0
 	if int(k["kumar_say"]) >= KUMAR_GUNLUK:
 		return oyun.hata("Bugünlük masadan kaldırıldın.")
-	if not oyun.harcama(bahis, "kirli"):
+	if not oyun.harcama(bahis, "kirli", "Kumar, tefeci, soygun"):
 		return oyun.hata("Kirli para yetmiyor (%s)." % oyun.para(bahis))
 	k["kumar_say"] = int(k["kumar_say"]) + 1
 	var zeka: float = float(oyun.ozet.get("stat", {}).get("zeka", 5))
 	var p: float = clampf(0.42 + oyun.aile_k.etki("kumar_gelir") + 0.01 * (zeka - 5.0), 0.2, 0.6)
 	if rng.randf() < p:
+		oyun.kal("Kumar")
 		oyun.kirli += bahis * 2.0
 		if bahis >= 200.0:
 			oyun.kaz_k.ver("kumar_zengin")
@@ -93,6 +95,7 @@ func soygun() -> Dictionary:
 	oyun.bekle(60)
 	if rng.randf() < p:
 		var kazanc: float = float(rng.randi_range(180, 520))
+		oyun.kal("Kumar")
 		oyun.kirli += kazanc
 		oyun.polis.kanit(3.0, "Küçük soygun.")
 		oyun.yol_k.ekle("golge", 1.0)
@@ -119,7 +122,7 @@ func hapis(gun: int, neden: String) -> void:
 	k["hapis_say"] = int(k["hapis_say"]) + 1
 	oyun.kaz_k.ver("hapis")
 	var ceza: float = minf(oyun.temiz + oyun.kirli, 150.0 * gun)
-	oyun.harcama(ceza, "kirli")
+	oyun.harcama(ceza, "kirli", "Kumar, tefeci, soygun")
 	_rezil_ekle(8.0)
 	oyun.kis_k.bulas_dene("verem" if oyun.rng.randf() < 0.5 else "tifus", 0.3 + 0.02 * gun, "hücrenin nemi ve kalabalığı")
 	oyun.kis_k.uyku_baslat()
@@ -135,7 +138,7 @@ func ay() -> void:
 	var k := _k()
 	if float(k["tef"]) > 0.0:
 		var faiz: float = float(k["tef"]) * TEF_FAIZ
-		if oyun.harcama(faiz, "kirli"):
+		if oyun.harcama(faiz, "kirli", "Kumar, tefeci, soygun"):
 			k["tef_kac"] = 0
 			oyun.kayit("Tefeci faizi alındı: %s (borç %s)." % [oyun.para(faiz), oyun.para(k["tef"])], "info")
 		else:

@@ -153,11 +153,11 @@ func _ayartma(kan: float) -> void:
 			ekle("kanun", -2.0)
 		1:
 			oyun.kayit("Tefeci çevresi dükkânına 'koruma' dayattı. Dürüst kalmak pahalı: $%d gitti." % int(bedel), "bad")
-			oyun.harcama(bedel, "temiz")
+			oyun.harcama(bedel, "temiz", "Yol")
 			ekle("korku", 2.0)
 		2:
 			oyun.kayit("Rakip esnaf seni ihbar etti; temize çıkmak için rüşvet verdin ($%d)." % int(bedel), "warn")
-			oyun.harcama(bedel, "temiz")
+			oyun.harcama(bedel, "temiz", "Yol")
 			ekle("golge", 3.0)
 			ekle("kanun", -1.5)
 		_:

@@ -130,6 +130,7 @@ func pusu_bekle(bina: int) -> Dictionary:
 	var b: Dictionary = oyun.bolge[j["bid"]]
 	if oyun.rng.randf() < pw:
 		var para: float = j["para"] * 1.25
+		oyun.kal("Kirli iş geliri")
 		oyun.kirli += para
 		oyun.arama = minf(100.0, oyun.arama + T["arama"] * 0.6 * 0.8 * oyun.yol_k.arama_carpan())
 		b["tan"] = clampf(b["tan"] + T["tan"], 0.0, 100.0)
@@ -223,6 +224,7 @@ func coz(g: Dictionary) -> void:
 		a["gorev"] = ""
 	if ok:
 		var para: float = roundf(j["para"] * Y["para"])
+		oyun.kal("Kirli iş geliri")
 		oyun.kirli += para
 		oyun.arama = minf(100.0, oyun.arama + T["arama"] * 0.6 * arama_c)
 		b["tan"] = clampf(b["tan"] + T["tan"], 0.0, 100.0)

@@ -19,7 +19,7 @@ const WALK := 2.0              # adam hızı, metre / oyun dakikası
 const DAYS_PER_MONTH := 10
 
 const HARAC := [["Yok", 0.0], ["Hafif %8", 0.08], ["Orta %15", 0.15], ["Ağır %25", 0.25]]
-const FAK := {
+var FAK := {
 	"oyuncu": {"ad": "Sen", "renk": Color("e0b24a"), "saldirgan": 1.0},
 	"marchetti": {"ad": "Marchetti Family", "renk": Color("c2506b"), "saldirgan": 1.0},
 	"obrien": {"ad": "O'Brien Çetesi", "renk": Color("58a866"), "saldirgan": 1.25},
@@ -162,8 +162,18 @@ const ISIMLER := ["Vinnie", "Moe", "Sully", "Bugsy", "Lenny", "Sal", "Dutch", "F
 var harita: Node3D
 var rng := RandomNumberGenerator.new()
 var t := 9 * 60                       # oyun dakikası (gün 0, 09:00)
-var temiz := 1500.0
-var kirli := 0.0
+var temiz := 1500.0:
+	set(v):
+		_kal_yaz(v - temiz, 0.0)
+		temiz = v
+var kirli := 0.0:
+	set(v):
+		_kal_yaz(0.0, v - kirli)
+		kirli = v
+# Gelir-gider defteri: her kasa hareketi etiketiyle buraya yazılır (kayıtla birlikte saklanır).
+var kasa_def: Dictionary = {"ay": {}, "son": []}
+var kal_et := "Diğer"
+var _kal_kapali := false
 var bolge := {}                       # id -> durum
 var ofke := {"marchetti": 0.0, "obrien": 0.0, "tammany": 0.0, "moran": 0.0, "genna": 0.0, "tong": 0.0}
 var adamlar: Array[Dictionary] = []   # {id, ad, yumruk, bicak, zeka, gorev}
@@ -213,6 +223,7 @@ var borc: Dictionary = {}       # babanın tefeci borcu {ana, taksit, kacirilan}
 var borc_k: RefCounted
 var akl: Dictionary = {}        # aklama durumu (aklama.gd)
 var aklama_k: RefCounted
+var ittifak: Dictionary = {}   # aile -> ittifak bitiş zamanı (rakip.gd)
 var gerg: Dictionary = {}       # aileler arası gerginlik/savaş (gerginlik.gd)
 var gerginlik: RefCounted
 var rakip_k: RefCounted
@@ -357,9 +368,13 @@ func kur(h: Node3D) -> void:
 func _profil_uygula() -> void:
 	var P := load("res://scripts/core/profil.gd")
 	profil = P.al().duplicate()
+	profil["aile_ad"] = P.aile_adi(profil)
+	FAK["oyuncu"]["ad"] = profil["aile_ad"]
 	ozet = P.ozet(profil)
+	_kal_kapali = true
 	temiz = ozet["temiz"]
 	kirli = ozet["kirli"]
+	_kal_kapali = false
 	var ev_ad: String = ozet["ev_ad"]
 	if ev_ad != "":
 		for i in harita.yerler.size():
@@ -533,24 +548,65 @@ func kayit(metin: String, tur: String = "info") -> void:
 	if defter.size() > 300:
 		defter.pop_front()
 	mesaj.emit(metin, tur)
+	if tur != "info":
+		load("res://scripts/core/telemetri.gd").yaz(int(t), tur, metin)
 	if gaz_k != null:
 		gaz_k.kayittan(metin, tur)
 
 func para(x: float) -> String:
 	return "$" + str(int(round(x)))
 
-func harcama(miktar: float, mod: String) -> bool:
+func harcama(miktar: float, mod: String, et: String = "Harcama") -> bool:
 	if mod == "temiz":
 		if temiz < miktar:
 			return false
+		kal_et = et
 		temiz -= miktar
 		return true
 	if kirli + temiz < miktar:
 		return false
 	var d := minf(kirli, miktar)
+	kal_et = et
 	kirli -= d
-	temiz -= miktar - d
+	if miktar - d > 0.0:
+		kal_et = et
+		temiz -= miktar - d
 	return true
+
+# Bir sonraki kasa hareketinin etiketi (gelir-gider defteri için).
+func kal(et: String) -> void:
+	kal_et = et
+
+func _kal_yaz(dt: float, dk: float) -> void:
+	var et := kal_et
+	kal_et = "Diğer"
+	if _kal_kapali or (absf(dt) < 0.005 and absf(dk) < 0.005):
+		return
+	var ay_k := str(int(t / (DAY * DAYS_PER_MONTH)))
+	var A: Dictionary = kasa_def["ay"]
+	if not A.has(ay_k):
+		A[ay_k] = {"g": {}, "c": {}}
+		if A.size() > 36:
+			var ks: Array = A.keys()
+			ks.sort_custom(func(a, b): return int(a) < int(b))
+			A.erase(ks[0])
+	for z in [[dt, 0], [dk, 1]]:
+		var v: float = z[0]
+		if absf(v) < 0.005:
+			continue
+		var yon := "g" if v > 0.0 else "c"
+		var h: Dictionary = A[ay_k][yon]
+		var a: Array = h.get(et, [0.0, 0.0])
+		a[z[1]] += absf(v)
+		h[et] = a
+	var S: Array = kasa_def["son"]
+	if not S.is_empty() and int(S[S.size() - 1][0]) == int(t) and S[S.size() - 1][1] == et:
+		S[S.size() - 1][2] += dt
+		S[S.size() - 1][3] += dk
+	else:
+		S.append([int(t), et, dt, dk])
+		if S.size() > 150:
+			S.pop_front()
 
 # Aile başı öldü: mirasçı varsa sorulur, yoksa hayat biter.
 func ol(neden: String) -> void:
@@ -744,7 +800,7 @@ func adam_tut() -> Dictionary:
 	if adamlar.size() >= EKIP_MAX:
 		return hata("Ekip en fazla %d kişi olabilir." % EKIP_MAX)
 	var fiyat: int = int(round(EKIP_FIYAT * (1.0 + aile_k.etki("adam_maliyet"))))
-	if not harcama(fiyat, "kirli"):
+	if not harcama(fiyat, "kirli", "Adam tutma"):
 		return hata("Para yetmiyor ($%d)." % fiyat)
 	var a := _yeni_adam()
 	adamlar.append(a)
@@ -782,7 +838,7 @@ func dostluk_kur(i: int) -> Dictionary:
 	if not r.has("bagimsiz") or r["bagimsiz"].get("dost", false):
 		return hata("Burada dostluk kurulacak biri yok.")
 	var f: int = int(r["bagimsiz"]["guc"]) * 8
-	if not harcama(f, "temiz"):
+	if not harcama(f, "temiz", "Dostluk"):
 		return hata("Temiz para yetmiyor (%s)." % para(f))
 	r["bagimsiz"]["dost"] = true
 	var b: Dictionary = bolge[harita.yerler[i]["bolge"]]
@@ -803,7 +859,7 @@ func silah_ver(adam_id: int, silah: String) -> Dictionary:
 	var mevcut: String = oyuncu_silah if adam_id == 0 else adam_bul(adam_id).get("silah", "yumruk")
 	if mevcut == silah:
 		return hata("Zaten bu silahı taşıyor.")
-	if not harcama(SILAH[silah]["fiyat"], "kirli"):
+	if not harcama(SILAH[silah]["fiyat"], "kirli", "Silah"):
 		return hata("Kirli para yetmiyor ($%d)." % SILAH[silah]["fiyat"])
 	if adam_id == 0:
 		oyuncu_silah = silah
@@ -948,7 +1004,7 @@ func bos_edin(i: int, mod: String) -> Dictionary:
 	var f: int = ilan_fiyat(i) if mod == "mulk" else ilan_kira(i) * 2
 	if devren:
 		f = devren_fiyat(i)
-	if not harcama(f, "temiz"):
+	if not harcama(f, "temiz", "Dükkân kira/satın alma"):
 		return hata("Temiz para yetmiyor (%s)." % para(f))
 	if devren:
 		# çalışan iş yeri: kurulum beklemeden olduğu gibi devralınır
@@ -993,7 +1049,7 @@ func donustur(i: int, tur: String) -> Dictionary:
 	if tur == "luks" and yol_k.sicil_kirli() and yol_k.puan("kanun") < 20.0:
 		return hata("Ruhsat çıkmıyor: sicilin kirli. Önce yasal yolda itibar kazan.")
 	var f := kurulum_maliyet(i, tur)
-	if not harcama(f, "temiz"):
+	if not harcama(f, "temiz", "Dükkân dönüşümü"):
 		return hata("Temiz para yetmiyor (%s)." % para(f))
 	r["kurulum"] = {"tur": tur, "bitis": t + KURULUM[tur][1] * DAY}
 	kayit("%s: %s kurulumu başladı (%d gün, %s)." % [harita.yerler[i]["ad"], TURLER[tur]["ad"], KURULUM[tur][1], para(f)], "info")
@@ -1006,7 +1062,7 @@ func _kira_gun(i: int, r: Dictionary) -> void:
 		return
 	r["kira_son"] = g
 	var k := ilan_kira(i)
-	if harcama(k, "temiz"):
+	if harcama(k, "temiz", "Dükkân kirası · " + str(harita.yerler[i]["ad"])):
 		r["kira_gecik"] = 0
 		return
 	r["kira_gecik"] = int(r.get("kira_gecik", 0)) + 1
@@ -1156,7 +1212,7 @@ func satin_al(i: int) -> Dictionary:
 	if r["tur"] in ["luks", "resmi"] and yol_k.sicil_kirli() and yol_k.puan("kanun") < 20.0:
 		return hata("Ruhsat çıkmıyor: sicilin kirli, kimse bu işe imza atmaz. Önce yasal yolda itibar kazan.")
 	var f := fiyat(i)
-	if not harcama(f, "temiz"):
+	if not harcama(f, "temiz", "Dükkân satın alma"):
 		return hata("Temiz para yetmiyor (%s)." % para(f))
 	r["sahip"] = true
 	r["bos"] = false
@@ -1241,6 +1297,7 @@ func _coz(g: Dictionary) -> void:
 			adam["sadakat"] = minf(100.0, a_sad(adam) + 0.5)
 		r["birikim"] = 0.0
 		r.erase("uyari_harac")
+		kal("Haraç tahsilatı · " + str(ad))
 		kirli += al
 		kayit("%s: %s %s topladı%s." % [ad, adam["ad"], para(al), " (sahibi yarısını ödedi)" if direnir else ""], "warn" if direnir else "good")
 		if zim >= 5:
@@ -1272,14 +1329,14 @@ func bolge_is(id: String, tur: String) -> Dictionary:
 	var kazan := 0.0
 	var ad: String = harita.bolgeler[id]["ad"]
 	if tur == "himaye":
-		if not harcama(120, "kirli"):
+		if not harcama(120, "kirli", "Mahalle işi: himaye"):
 			return hata("Para yetmiyor ($120).")
 		kazan = 7.0 * kayip * direnc * (0.7 + 0.5 * e["s"] + 0.2 * e["k"])
 		b["sev"] = clampf(b["sev"] + 2, 0, 100)
 		b["kor"] = clampf(b["kor"] + 2, 0, 100)
 		kayit("%s: esnafa \"himaye\" sattın (nüfuz +%.1f)." % [ad, kazan], "info")
 	elif tur == "hediye":
-		if not harcama(200, "temiz"):
+		if not harcama(200, "temiz", "Mahalle işi: hediye"):
 			return hata("Temiz para yetmiyor ($200).")
 		kazan = 4.0 * kayip * direnc * (0.6 + 0.7 * e["s"])
 		b["sev"] = clampf(b["sev"] + 8.0 * (1.0 - b["sev"] / 120.0), 0, 100)
@@ -1289,7 +1346,7 @@ func bolge_is(id: String, tur: String) -> Dictionary:
 	else:
 		if adamlar.is_empty():
 			return hata("Bu iş için ekibinde en az bir adam olmalı.")
-		if not harcama(150, "kirli"):
+		if not harcama(150, "kirli", "Mahalle işi: göz dağı"):
 			return hata("Para yetmiyor ($150).")
 		kazan = 11.0 * kayip * direnc * (0.7 + 0.6 * e["k"] + 0.2 * e["s"])
 		b["kor"] = clampf(b["kor"] + 10.0 * (1.0 - b["kor"] / 120.0), 0, 100)
@@ -1314,7 +1371,7 @@ func bolge_yatirim(id: String) -> Dictionary:
 		return hata("Bu mahalleye bu ay zaten yatırım yaptın.")
 	if b["servet"] >= SERVET_MAX and b["ilerleme"] >= 99:
 		return hata("Mahalle zaten en büyük hâlinde.")
-	if not harcama(400, "temiz"):
+	if not harcama(400, "temiz", "Mahalle yatırımı"):
 		return hata("Temiz para yetmiyor ($400).")
 	b["yatirimAy"] = ay
 	_ilerlet(id, 35.0)
@@ -1411,7 +1468,7 @@ func _gece_baskini(yer: int) -> void:
 	if rng.randf() >= sans:
 		return
 	var ceza := minf(300.0, kirli * 0.4 + temiz * 0.1)
-	harcama(ceza, "kirli")
+	harcama(ceza, "kirli", "Gece baskını")
 	kis_k.stres_ekle(25.0)
 	arama = minf(100.0, arama + 4.0)
 	ilgi_k.darbe()
@@ -1423,6 +1480,7 @@ func _saat() -> void:
 	firsat_k.saat()
 	kart_k.sure_kontrol()
 	if not vardiya.is_empty() and t >= vardiya["bitis"]:
+		kal("Mesai ücreti · " + str(harita.yerler[vardiya["bina"]]["ad"]))
 		temiz += vardiya["ucret"]
 		kayit("Vardiya bitti: %s kazandın (%s)." % [para(vardiya["ucret"]), harita.yerler[vardiya["bina"]]["ad"]], "good")
 		if vardiya.get("meslek", false):
@@ -1443,10 +1501,11 @@ func _saat() -> void:
 
 # ---------- kayıt / yükleme ----------
 func durum_al() -> Dictionary:
-	return {"t": t, "temiz": temiz, "kirli": kirli, "bolge": bolge, "ofke": ofke, "adamlar": adamlar, "gorevler": gorevler,
-		"isy": isy, "arama": arama, "oyuncu_silah": oyuncu_silah, "defter": defter, "sayac": _sayac, "uyeler": uyeler, "uid": _uid, "pid": _pid, "ziyaret": ziyaret, "gozlem": gozlem, "muhbir": muhbir, "ajan_sogutma": ajan_sogutma, "profil": profil, "vardiya": vardiya, "kira_borc": kira_borc, "ev": _ev, "zf": zf, "son": son, "arac": arac, "mes": mes, "borc": borc, "akl": akl, "pol": pol, "gerg": gerg, "fk": fk, "yol": yol, "kis": kis, "pazar": pazar, "isler": isler, "kara": kara, "sil": sil, "yet": yet, "aile": aile, "un": un, "nuf": nuf, "kotu": kotu, "kaz": kaz, "hqb": hqb, "koz": koz, "mir": mir, "acilis": acilis, "gaz": gaz, "firsat": firsat}
+	return {"t": t, "temiz": temiz, "kirli": kirli, "bolge": bolge, "ofke": ofke, "ittifak": ittifak, "adamlar": adamlar, "gorevler": gorevler,
+		"isy": isy, "arama": arama, "oyuncu_silah": oyuncu_silah, "defter": defter, "sayac": _sayac, "uyeler": uyeler, "uid": _uid, "pid": _pid, "ziyaret": ziyaret, "gozlem": gozlem, "muhbir": muhbir, "ajan_sogutma": ajan_sogutma, "profil": profil, "vardiya": vardiya, "kira_borc": kira_borc, "ev": _ev, "zf": zf, "son": son, "arac": arac, "mes": mes, "borc": borc, "akl": akl, "pol": pol, "gerg": gerg, "fk": fk, "yol": yol, "kis": kis, "pazar": pazar, "isler": isler, "kara": kara, "sil": sil, "yet": yet, "aile": aile, "un": un, "nuf": nuf, "kotu": kotu, "kaz": kaz, "hqb": hqb, "koz": koz, "mir": mir, "acilis": acilis, "gaz": gaz, "firsat": firsat, "kal": kasa_def}
 
 func durum_yukle(d: Dictionary) -> void:
+	_kal_kapali = true
 	t = d["t"]
 	temiz = d["temiz"]
 	kirli = d["kirli"]
@@ -1471,6 +1530,8 @@ func durum_yukle(d: Dictionary) -> void:
 	ajan_sogutma = d.get("ajan_sogutma", {})
 	if d.has("profil"):
 		profil = d["profil"]
+		profil["aile_ad"] = load("res://scripts/core/profil.gd").aile_adi(profil)
+		FAK["oyuncu"]["ad"] = profil["aile_ad"]
 		ozet = load("res://scripts/core/profil.gd").ozet(profil)
 	vardiya = d.get("vardiya", {})
 	kira_borc = d.get("kira_borc", 0.0)
@@ -1483,6 +1544,7 @@ func durum_yukle(d: Dictionary) -> void:
 	akl = d.get("akl", aklama_k.yeni())
 	pol = d.get("pol", polis.yeni())
 	gerg = d.get("gerg", {})
+	ittifak = d.get("ittifak", {})
 	fk = d.get("fk", {})
 	mir = d.get("mir", miras_k.yeni())
 	yol = d.get("yol", yol_k.yeni())
@@ -1497,6 +1559,8 @@ func durum_yukle(d: Dictionary) -> void:
 	nuf = d.get("nuf", nuf_k.yeni())
 	kotu = d.get("kotu", kotu_k.yeni())
 	kaz = d.get("kaz", {})
+	kasa_def = d.get("kal", {"ay": {}, "son": []})
+	_kal_kapali = false
 	firsat = d.get("firsat", firsat_k.yeni())
 	acilis = d.get("acilis", {"daire": true, "calisti": true})
 	gaz = d.get("gaz", {})
@@ -1539,6 +1603,7 @@ func _olay() -> void:
 				return
 			var i2: int = harackilar[rng.randi() % harackilar.size()]
 			var m := 30 + rng.randi() % 51
+			kal("Esnaf bahşişi")
 			kirli += m
 			kayit("%s sahibi minnet duydu, $%d kirli bahşiş bıraktı." % [harita.yerler[i2]["ad"], m], "good")
 		3:
@@ -1554,11 +1619,13 @@ func _olay() -> void:
 			kayit("%s'da mahalle şenliği: huzur ve sevgi arttı." % bad, "good")
 
 # Yasal (vergiye tabi, aklamaya esas) temiz gelir
-func yasal(x: float) -> void:
+func yasal(x: float, et: String = "İşletme geliri") -> void:
+	kal(et)
 	temiz += x
 	akl["yasal"] += x
 
 func _gun() -> void:
+	load("res://scripts/core/telemetri.gd").yaz(int(t), "gun", "temiz %d kirli %d adam %d isyeri %d" % [int(temiz), int(kirli), adamlar.size(), isy.size()])
 	_olay()
 	gaz_k.gun()
 	meslek.gun()
@@ -1584,7 +1651,7 @@ func _gun() -> void:
 		if r["sahip"]:
 			if r.get("kira_mi", false):
 				_kira_gun(i, r)
-			yasal(w * 1.5 / 7.0 * isl.carpan(i) * yol_k.yasal_carpan() * maxf(0.3, 1.0 + aile_k.etki("gelir_mesru")))
+			yasal(w * 1.5 / 7.0 * isl.carpan(i) * yol_k.yasal_carpan() * maxf(0.3, 1.0 + aile_k.etki("gelir_mesru")), "İşletme geliri · " + str(harita.yerler[i]["ad"]))
 			continue
 		if not r["haracli"]:
 			continue
@@ -1691,6 +1758,7 @@ func _ay() -> void:
 	if kira > 0.0:
 		var borc := kira + kira_borc
 		if temiz >= borc:
+			kal("Oda kirası")
 			temiz -= borc
 			kira_borc = 0.0
 			kayit("Oda kirası ödendi: %s." % para(borc), "info")
@@ -1698,6 +1766,7 @@ func _ay() -> void:
 			kira_borc = borc
 			kayit("Kirayı ödeyemedin (borç %s). Ev sahibi sabırsızlanıyor." % para(borc), "bad")
 	if profil.get("koken", "") == "aile":
+		kal("Aile aylık payı")
 		kirli += 80.0
 		kayit("%s'dan aylık pay: %s kirli." % [load("res://scripts/core/profil.gd").AILELER[profil["aile"]]["ad"], para(80.0)], "good")
 	var onceki := {}
@@ -1717,11 +1786,12 @@ func _ay() -> void:
 			b["sev"] = clampf(b["sev"] + hd[0], 0, 100)
 			b["kor"] = clampf(b["kor"] + hd[1], 0, 100)
 			if gelir > 0:
+				kal("Mahalle haracı")
 				kirli += gelir
 				harac_toplam += gelir
 	if adamlar.size() > 0:
 		var gider := adamlar.size() * EKIP_MAAS
-		if harcama(gider, "kirli"):
+		if harcama(gider, "kirli", "Adam maaşı"):
 			maas += gider
 		else:
 			var son: Dictionary = adamlar[adamlar.size() - 1]

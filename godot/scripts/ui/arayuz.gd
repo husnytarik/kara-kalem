@@ -608,6 +608,14 @@ func _ust_cubuk() -> void:
 	p2.add_child(r)
 	_temiz = _hap(r, "$", Tema.VURGU, "Temiz para", "temiz")
 	_kirli = _hap(r, "▮", Tema.KOTU, "Kirli para", "kirli")
+	for hl in [_temiz, _kirli]:
+		var hc: Control = hl.get_parent()
+		hc.mouse_filter = Control.MOUSE_FILTER_STOP
+		hc.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		hc.tooltip_text += " — gelir ve gideri görmek için tıkla"
+		hc.gui_input.connect(func(ev: InputEvent):
+			if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
+				kasa_ac())
 	_ekip = _hap(r, "♟", Tema.YAZI, "Yanındaki adam / toplam adam", "ekip")
 	_arama = _hap(r, "⚠", Tema.UYARI, "Polis seni arıyor: 30 ve üstünde devriyeler kovalar.", "arama")
 	_un = _hap(r, "★", Tema.VURGU, "Ünün", "un")
@@ -797,6 +805,15 @@ func kazanim_ac() -> void:
 	_mod = "kazanim"
 	_yenile(true)
 
+var _kasa_sekme := 0
+
+func kasa_ac() -> void:
+	if _mod == "kasa":
+		kapat()
+		return
+	_mod = "kasa"
+	_yenile(true)
+
 func nufuz_ac() -> void:
 	if _mod == "nufuz":
 		kapat()
@@ -916,6 +933,8 @@ func _imza() -> String:
 			return str(oyun.kaz)
 		"durum":
 			return str([oyun.t / 60, oyun.kis, oyun.temiz, oyun.kirli, oyun.arama, oyun.adamlar.size(), oyun.borc])
+		"kasa":
+			return str([oyun.kasa_def["son"].size(), oyun.temiz, oyun.kirli, _kasa_sekme, _kasa_acik, oyun.t / 1440])
 		"nufuz":
 			return str([oyun.nuf, oyun.kotu, _sonuc, oyun.temiz, oyun.kirli, oyun.adamlar])
 		"polis":
@@ -957,6 +976,7 @@ func _yenile(zorla: bool) -> void:
 		"yetenek": _yetenek_paneli()
 		"ailem": _ailem_paneli()
 		"nufuz": _nufuz_paneli()
+		"kasa": _kasa_paneli()
 		"kazanim": _kazanim_paneli()
 		"durum": _durum_paneli()
 	_kagit_mod = false
@@ -1064,7 +1084,7 @@ func _ic_bolumu(i: int) -> void:
 		_lbl(_ic, "Oda tuttun: odan kapalı, kimse bulaşamaz. Ev bilinen adrestir; aranıyorsan burada yatmak daha güvenli. Gecelik $%d." % int(ucret), 14, RENK["soluk"])
 		_btn(_ic, "1 saat bekle", func(): oyun.bekle_hizli(60); _yenile(true))
 		_btn(_ic, "Sabaha kadar kal (07:00) — $%d" % int(ucret), func():
-			if oyun.harcama(ucret, "kirli"):
+			if oyun.harcama(ucret, "kirli", "Ekip"):
 				oyun.uyu()
 			else:
 				_sonuc_goster(oyun.hata("Oda parası yok."))
@@ -1176,8 +1196,7 @@ func _bina_paneli() -> void:
 			_lbl(_ic, "Tahsildar: %s. Kimse kendiliğinden toplamaz: \"Haracı topla\" ile aldır ya da güvenilir bir adama (sadakat %d+) pay ver. Uzun süre uğranmazsa esnaf ödemeyi keser." % [kim, oyun.TAHSIL_SADAKAT], 14, RENK["warn"])
 			_btn(_ic, "Tahsildara pay ver  (%%%d, otomatik toplar)" % int(oyun.TAHSIL_PAY * 100), func(): _sonuc_goster(oyun.tahsil_pay(i, secili), ""))
 	else:
-		_lbl(_ic, "Haraç bağlı değil. \"Haraç bağla\" yalnızca bağlar, para getirmez; bağlayan adam yerin tahsildarı olur ve para birikir; toplatmak sana kalır.", 14, RENK["soluk"])
-	_bolum(_ic, "Eylemler")
+		_lbl(_ic, "Haraç bağlı değil. Bağlayan adam yerin tahsildarı olur; para birikir, toplatmak sana kalır.", 14, RENK["soluk"])
 	var gorev_msg := {"haraclan": "Adam haraç bağlamaya çıktı. Bağlarsa o yerin tahsildarı olur: para birikir; \"Haracı topla\" ile aldır ya da ona pay ver.", "topla": "Adam haracı toplamaya çıktı; dönünce para kirli kasana geçer.", "koru": "Adam korumaya çıktı."}
 	for gk in ["haraclan", "topla", "koru"]:
 		_btn(_ic, "%s  (%d dk iş)" % [oyun.GOREVLER[gk]["ad"], oyun.GOREVLER[gk]["is"]], func(): _sonuc_goster(oyun.gorev_ver(i, gk, secili), gorev_msg[gk]), not yakin)
@@ -1529,6 +1548,15 @@ func _aile_paneli() -> void:
 		_ayrac(_ic)
 		_lbl(_ic, "%s  ·  öfke %d" % [fd["ad"], int(oyun.ofke[f])], 18, fd["renk"])
 		_lbl(_ic, oyun.rakip_k.ozet(f), 13, RENK["soluk"])
+		if oyun.rakip_k.ittifak_var(f):
+			_lbl(_ic, "İTTİFAK: %d gün kaldı" % int((oyun.ittifak[f] - oyun.t) / 1440), 14, RENK["good"])
+		elif not oyun.gerginlik.savasta("oyuncu", f):
+			_btn(_ic, "İttifak teklif et ($%d kirli)" % int(oyun.rakip_k.ITTIFAK_BEDEL), func():
+				var ri: Dictionary = oyun.rakip_k.ittifak_teklif(f)
+				_sonuc_goster({"ok": ri["ok"], "msg": ri["m"]}))
+		_btn(_ic, "Hediye gönder ($%d kirli, öfke −12)" % int(oyun.rakip_k.HEDIYE_BEDEL), func():
+			var rh: Dictionary = oyun.rakip_k.hediye(f)
+			_sonuc_goster({"ok": rh["ok"], "msg": rh["m"]}))
 		if oyun.gerginlik.savasta("oyuncu", f):
 			_btn(_ic, "Barış teklif et ($%d kirli)" % int(oyun.rakip_k.BARIS_BEDEL), func():
 				var rs: Dictionary = oyun.rakip_k.baris_teklif(f)
@@ -1676,7 +1704,16 @@ func _polis_paneli() -> void:
 		_btn(_ic, "İmalathane kur (%s kirli)" % oyun.para(P.KUR_FIYAT), func(): _sonuc_goster(P.kur()))
 	else:
 		_lbl(_ic, "Stok %d şişe · hacim %d/gün · gizlilik %.2f · iz %d · günlük yakalanma %%%d" % [int(p["stok"]), p["hacim"], P.gizlilik(), int(p["iz"]), int(round(p["p"] * 100.0))], 14)
-		_lbl(_ic, "Toplam satış: %s kirli" % oyun.para(p["satis"]), 13, RENK["soluk"])
+		_lbl(_ic, "Toplam satış: %s kirli · rakip aileye ödenen pay: %s" % [oyun.para(p["satis"]), oyun.para(p.get("pay", 0.0))], 13, RENK["soluk"])
+		var sahip_n := 0
+		for bi in oyun.isy:
+			if oyun.isy[bi]["sahip"] or oyun.isy[bi]["haracli"]:
+				sahip_n += 1
+		var hk: String = oyun.hakim_of(P.BODRUM_BOLGE)
+		var pay_n := ""
+		if hk != "" and hk != "oyuncu":
+			pay_n = " · Southside'ı %s tutuyor: satışın %%%d'ini ister, öfkeliyse baskın yapar" % [oyun.hakim_ad(hk), int(P.PAY_ORAN * 100.0)]
+		_lbl(_ic, "Günlük talep yaklaşık %d şişe; hacmi buna yakın tut%s" % [int(P.TALEP * (1.0 + 0.1 * sahip_n)), pay_n], 13, RENK["soluk"])
 		var hh := HBoxContainer.new()
 		_ic.add_child(hh)
 		for v in [0, 20, 40, 60]:
@@ -2200,6 +2237,7 @@ func _ben_paneli() -> void:
 	_btn(kisa, "Beceri ağacı", yetenek_ac)
 	_btn(kisa, "Ailem", ailem_ac)
 	_btn(kisa, "Nüfuz", nufuz_ac)
+	_btn(kisa, "Gelir-gider", kasa_ac)
 	_btn(kisa, "Kazanımlar (%d)" % oyun.kaz_k.sayi(), kazanim_ac)
 	_un_bolumu()
 	_sonuc_satiri()
@@ -2224,7 +2262,7 @@ func _kisisel_bolumu(i: int) -> void:
 	var K: RefCounted = oyun.kis_k
 	var l: Array = K.eylemler(i)
 	if not l.is_empty():
-		var kv := _kutu(_ic, "Eylemler")
+		var kv := _kutu(_ic, "Kendin için")
 		for id in l:
 			var e: Dictionary = K.EYLEM[id]
 			var b := Button.new()
@@ -2610,6 +2648,110 @@ func _kazanim_paneli() -> void:
 		var tl := _lbl(v, KZ.LISTE[id]["ac"], 13, RENK["good"] if al else RENK["soluk"])
 		tl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 
+# Gelir-gider defteri: kasaya giren ve çıkan her paranın nereden geldiği.
+var _kasa_acik := {}
+
+func _kasa_parca(v: Array) -> Array:
+	var parca: Array = []
+	if v[0] >= 0.5:
+		parca.append("%s temiz" % oyun.para(v[0]))
+	if v[1] >= 0.5:
+		parca.append("%s kirli" % oyun.para(v[1]))
+	return parca
+
+func _kasa_paneli() -> void:
+	_baslik(_ic, "Gelir ve Gider", "Temiz ve kirli kasanın bütün hareketleri; etiketler paranın nereden geldiğini ve nereye gittiğini söyler.")
+	var ay_i: int = int(oyun.t / (oyun.DAY * oyun.DAYS_PER_MONTH))
+	var sek := HBoxContainer.new()
+	_ic.add_child(sek)
+	var adlar := ["Bu ay", "Geçen ay", "Tümü"]
+	for k in 3:
+		var kk: int = k
+		_btn(sek, ("● " if _kasa_sekme == k else "") + adlar[k], func(): _kasa_sekme = kk; _yenile(true))
+	var G := {}
+	var C := {}
+	var A: Dictionary = oyun.kasa_def["ay"]
+	for ak in A:
+		var ai: int = int(ak)
+		if (_kasa_sekme == 0 and ai != ay_i) or (_kasa_sekme == 1 and ai != ay_i - 1):
+			continue
+		for yon in [["g", G], ["c", C]]:
+			var h: Dictionary = A[ak][yon[0]]
+			for et in h:
+				var a: Array = yon[1].get(et, [0.0, 0.0])
+				a = [a[0] + h[et][0], a[1] + h[et][1]]
+				yon[1][et] = a
+	var gt := 0.0
+	var gk := 0.0
+	var ct := 0.0
+	var ck := 0.0
+	for et in G:
+		gt += G[et][0]
+		gk += G[et][1]
+	for et in C:
+		ct += C[et][0]
+		ck += C[et][1]
+	var ozet := _kutu(_ic, "Özet")
+	_satir(ozet, "Gelir", "%s temiz · %s kirli" % [oyun.para(gt), oyun.para(gk)], RENK["good"])
+	_satir(ozet, "Gider", "%s temiz · %s kirli" % [oyun.para(ct), oyun.para(ck)], RENK["bad"])
+	var net := (gt + gk) - (ct + ck)
+	_satir(ozet, "Net", ("+" if net >= 0.0 else "−") + oyun.para(absf(net)), RENK["good"] if net >= 0.0 else RENK["bad"])
+	_satir(ozet, "Şu an kasada", "%s temiz · %s kirli" % [oyun.para(oyun.temiz), oyun.para(oyun.kirli)], Tema.VURGU)
+	for blok in [["Gelirler", G, RENK["good"], "+"], ["Giderler", C, RENK["bad"], "−"]]:
+		var d: Dictionary = blok[1]
+		var kv := _kutu(_ic, blok[0])
+		if d.is_empty():
+			_lbl(kv, "Bu dönemde hareket yok.", 14, RENK["soluk"])
+		# etiketler "Ana · ayrıntı" biçimindeyse ana başlık altında toplanır; başlığa tıklayınca ayrıntılar açılır
+		var grup := {}
+		for et in d:
+			var ana: String = String(et).split(" · ")[0]
+			var gv: Array = grup.get(ana, [0.0, 0.0, {}])
+			gv[0] += d[et][0]
+			gv[1] += d[et][1]
+			if String(et).contains(" · "):
+				gv[2][et] = d[et]
+			grup[ana] = gv
+		var ks: Array = grup.keys()
+		ks.sort_custom(func(a, b): return grup[a][0] + grup[a][1] > grup[b][0] + grup[b][1])
+		for ana in ks:
+			var v: Array = grup[ana]
+			var parca: Array = _kasa_parca(v)
+			if parca.is_empty():
+				continue
+			var det: Dictionary = v[2]
+			if det.is_empty():
+				_satir(kv, ana, "%s %s" % [blok[3], " · ".join(parca)], blok[2])
+				continue
+			var anahtar: String = "%s/%s" % [blok[0], ana]
+			var acik: bool = _kasa_acik.get(anahtar, false)
+			var an: String = ana
+			var ak: String = anahtar
+			_btn(kv, "%s %s   %s %s" % ["▾" if acik else "▸", an, blok[3], " · ".join(parca)], func(): _kasa_acik[ak] = not _kasa_acik.get(ak, false); _yenile(true))
+			if acik:
+				var dk2: Array = det.keys()
+				dk2.sort_custom(func(a, b): return det[a][0] + det[a][1] > det[b][0] + det[b][1])
+				for et in dk2:
+					var pp: Array = _kasa_parca(det[et])
+					if not pp.is_empty():
+						_satir(kv, "      " + String(et).split(" · ", true, 1)[1], "%s %s" % [blok[3], " · ".join(pp)], blok[2])
+	var son := _kutu(_ic, "Son hareketler")
+	var S: Array = oyun.kasa_def["son"]
+	if S.is_empty():
+		_lbl(son, "Henüz kasa hareketi yok.", 14, RENK["soluk"])
+	for k in range(S.size() - 1, maxi(-1, S.size() - 31), -1):
+		var e: Array = S[k]
+		var dk: int = int(e[0])
+		var yaz: Array = []
+		if absf(e[2]) >= 0.5:
+			yaz.append("%s%s temiz" % ["+" if e[2] > 0 else "−", oyun.para(absf(e[2]))])
+		if absf(e[3]) >= 0.5:
+			yaz.append("%s%s kirli" % ["+" if e[3] > 0 else "−", oyun.para(absf(e[3]))])
+		if yaz.is_empty():
+			continue
+		var pozitif: bool = e[2] + e[3] > 0.0
+		_satir(son, "G%d %02d:%02d  %s" % [dk / oyun.DAY + 1, (dk % oyun.DAY) / 60, dk % 60, e[1]], " · ".join(yaz), RENK["good"] if pozitif else RENK["bad"])
+
 # Mevcut durum paneli (P): ölüm ekranındaki hayat özetinin oyun içi, canlı hali.
 func _durum_paneli() -> void:
 	var K: RefCounted = oyun.kisi_k
@@ -2738,7 +2880,7 @@ func _nufuz_paneli() -> void:
 func _uyeler_bolumu() -> void:
 	var KS: RefCounted = oyun.kisi_k
 	var K := preload("res://scripts/core/kisiler.gd")
-	_bolum(_ic, "Aile üyeleri — nesil %d" % int(oyun.aile["nesil"]))
+	_bolum(_ic, "%s — nesil %d" % [oyun.FAK["oyuncu"]["ad"], int(oyun.aile["nesil"])])
 	_lbl(_ic, "Sen: %s, %d yaşında · %s" % [oyun.profil.get("ad", "Sen"), KS.oyuncu_yas(), KS.oz_yazi(oyun.aile["oz"])], 14, RENK["altin"])
 	var l: Array = KS.canlilar()
 	if l.is_empty():

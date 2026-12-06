@@ -150,6 +150,7 @@ func karar_ver(id: String, karar: String) -> Dictionary:
 			if ok:
 				d["durum"] = "bagli"
 				msg = "%s lağvedildi: adamlar dağıldı, bir kısmı sana bağlandı." % K["ad"]
+				oyun.kal("Dedenin mirası")
 				oyun.kirli += d["guc"] * 20.0
 				_bolge_al(K["bolge"], 12.0)
 				_dalga("lagvet", id)
@@ -222,6 +223,7 @@ func ay() -> void:
 		match d["durum"]:
 			"himaye":
 				var pay: float = d["guc"] * (0.6 + oyun.un_k.deger("korku") / 200.0)
+				oyun.kal("Dedenin mirası")
 				oyun.kirli += pay
 				toplam_pay += pay
 				d["hos"] = clampf(d["hos"] + (1.0 if d["hos"] < 60.0 else 0.0), -100.0, 100.0)
@@ -230,6 +232,7 @@ func ay() -> void:
 					oyun.kayit("MİRAS: %s himayeni bırakıp yeniden bağımsız oldu." % KIR[id]["ad"], "warn")
 			"bagli":
 				var pay2: float = d["guc"] * 0.25
+				oyun.kal("Dedenin mirası")
 				oyun.kirli += pay2
 				toplam_pay += pay2
 			"bagimsiz":

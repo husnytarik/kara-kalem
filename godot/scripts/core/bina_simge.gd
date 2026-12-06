@@ -102,8 +102,8 @@ func _bina_ikonu(ad: String, kat: String) -> Texture2D:
 	return _gri("res://assets/ui/icons/%s.png" % IKON[kat])
 
 # Siyah-beyaz baskı rozeti: krem kâğıt daire, alt yarıda yarım ton noktalar, kalın siyah halka.
-func _rozet(_renk: Color, ince: bool = true, dolgu: Color = Color("efe4c6")) -> ImageTexture:
-	var anahtar := ("bw_ince" if ince else "bw") + dolgu.to_html()
+func _rozet(_renk: Color, ince: bool = true, dolgu: Color = Color("efe4c6"), altin: bool = false) -> ImageTexture:
+	var anahtar := ("bw_ince" if ince else "bw") + dolgu.to_html() + ("_altin" if altin else "")
 	if _tex.has(anahtar):
 		return _tex[anahtar]
 	var N := 96
@@ -124,7 +124,14 @@ func _rozet(_renk: Color, ince: bool = true, dolgu: Color = Color("efe4c6")) -> 
 					var gy := fposmod(y, 4.0) - 2.0
 					if sqrt(gx * gx + gy * gy) < t * 1.9:
 						col = dolgu.darkened(0.4)
-			if ince:
+			if altin:
+				if d >= 38.5 and d < 47.0:
+					col = Tema.VURGU   # kalın altın çerçeve: bu yer senin
+				if d >= 36.5 and d < 38.5:
+					col = murekkep
+				elif d >= 45.5 and d < 47.0:
+					col = Color("8a6a1f")
+			elif ince:
 				if d >= 43.4 and d < 46.8:
 					col = Tema.VURGU   # altın çerçeve (diğer arayüz öğeleriyle aynı)
 				elif d >= 41.6 and d < 43.4:
@@ -182,6 +189,17 @@ func _oge_kur(i: int, n: Node3D) -> void:
 	ik.render_priority = 4
 	ik.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	simge.add_child(ik)
+	var pr := Label3D.new()
+	pr.visible = false
+	pr.font_size = 72
+	pr.pixel_size = 0.03
+	pr.outline_size = 14
+	pr.outline_modulate = Color("14110d")
+	pr.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	pr.no_depth_test = true
+	pr.render_priority = 6
+	pr.position = Vector3(0, 2.7, 0)
+	simge.add_child(pr)
 	var gl := Label3D.new()
 	gl.visible = false
 	gl.font_size = 64
@@ -193,7 +211,30 @@ func _oge_kur(i: int, n: Node3D) -> void:
 	simge.add_child(gl)
 	var ad: String = y["ad"]
 	_dugum[i] = n
-	_ogeler.append({"i": i, "kok": kok, "simge": simge, "sp": sp, "ik": ik, "gl": gl, "ad": ad, "kat": ""})
+	_ogeler.append({"i": i, "kok": kok, "simge": simge, "sp": sp, "ik": ik, "gl": gl, "pr": pr, "ad": ad, "kat": ""})
+
+# Her saniye: parası yeten ilan canlı renge döner ("$" rozeti); toplanacak haraç birikmiş yerde altın "$" durur.
+func _durum_isaret(o: Dictionary, kat: String) -> void:
+	var i: int = o["i"]
+	var pr: Label3D = o["pr"]
+	var r: Dictionary = oyun.isy.get(i, {})
+	var alinir := false
+	var yaz := ""
+	var renk := Color("f2d27a")
+	if kat == "ilan" and not r.is_empty():
+		var bedel: float = oyun.devren_fiyat(i) if r.get("devren", false) else minf(oyun.ilan_fiyat(i), oyun.ilan_kira(i) * 2.0)
+		alinir = oyun.temiz >= bedel
+		if alinir:
+			yaz = "$"
+			renk = Color("8fd08f")
+	elif not r.is_empty() and r.get("haracli", false) and not r.get("sahip", false) and r.get("birikim", 0.0) >= oyun.haftalik(i):
+		yaz = "$"
+	pr.visible = yaz != ""
+	pr.text = yaz
+	pr.modulate = renk
+	if o.get("alinir", false) != alinir:
+		o["alinir"] = alinir
+		o["kat"] = ""   # simge dokusu/rengi yeniden kurulsun
 
 func _guncelle() -> void:
 	var gr: Node = get_parent().get("gorus")
@@ -204,20 +245,24 @@ func _guncelle() -> void:
 		var gor: bool = hep or gr == null or gr.kesfedildi(harita.yerler[o["i"]]["pos"])
 		(o["kok"] as Node3D).visible = gor
 		o["gor"] = gor
+		_durum_isaret(o, kat)
 		if kat == o["kat"]:
 			continue
 		o["kat"] = kat
 		var d: Array = KAT[kat]
 		var benim: bool = kat == "isyerim"
-		(o["sp"] as Sprite3D).texture = _rozet(d[1], kat != "ilan", Color("8cc4f5") if benim else Color("efe4c6"))
+		var dolgu := Color("efe4c6")
+		if kat == "ev":
+			dolgu = Color("a9d6a0")   # evlerin zemini yeşil
+		(o["sp"] as Sprite3D).texture = _rozet(d[1], kat != "ilan", dolgu, benim)
 		(o["sp"] as Sprite3D).pixel_size = 0.0367 * (1.3 if benim else 1.0)
 		(o["ik"] as Sprite3D).pixel_size = 0.0118 * (1.3 if benim else 1.0)
 		var gl: Label3D = o["gl"]
 		gl.text = d[0]
 		gl.modulate = d[1].lerp(Color.WHITE, 0.35)
 		(o["ik"] as Sprite3D).texture = _bina_ikonu(o["ad"], kat)
-		(o["ik"] as Sprite3D).modulate = Color(0.55, 0.55, 0.58, 0.85) if kat == "ilan" else Color.WHITE
-		(o["sp"] as Sprite3D).modulate = Color(0.7, 0.7, 0.72, 0.9) if kat == "ilan" else Color.WHITE
+		(o["ik"] as Sprite3D).modulate = Color.WHITE if kat != "ilan" or o.get("alinir", false) else Color(0.55, 0.55, 0.58, 0.85)
+		(o["sp"] as Sprite3D).modulate = Color.WHITE if kat != "ilan" or o.get("alinir", false) else Color(0.7, 0.7, 0.72, 0.9)
 		(o["ik"] as Sprite3D).visibility_range_end = 0.0 if hep else 420.0
 		var uz: float = 0.0 if hep else 420.0
 		(o["sp"] as Sprite3D).visibility_range_end = uz

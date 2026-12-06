@@ -57,7 +57,7 @@ func durum() -> Dictionary:
 func kampanya_fon(miktar: int) -> Dictionary:
 	if miktar <= 0:
 		return oyun.hata("Geçersiz tutar.")
-	if not oyun.harcama(float(miktar), "temiz"):
+	if not oyun.harcama(float(miktar), "temiz", "Seçim kampanyası"):
 		return oyun.hata("Temiz para yetmiyor (%s)." % oyun.para(miktar))
 	oyun.zf["kampanya"] += miktar
 	oyun.kayit("Seçim kampanyasına %s aktardın (toplam %s)." % [oyun.para(miktar), oyun.para(oyun.zf["kampanya"])], "info")

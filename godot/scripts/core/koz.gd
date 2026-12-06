@@ -142,6 +142,7 @@ func ay() -> void:
 			if u2.is_empty() or u2["durum"] != "aktif":
 				s["durum"] = "bitti"
 				continue
+			oyun.kal("Şantaj geliri")
 			oyun.kirli += SANTAJ_AYLIK * s["kuvvet"]
 			oyun.ofke[s["f"]] = maxf(0.0, oyun.ofke[s["f"]] - 4.0)
 			if oyun.rng.randf() < 0.08:
@@ -170,7 +171,7 @@ func arastir(uid: int) -> Dictionary:
 		return oyun.hata("Zaten araştırılıyor.")
 	if oyun.muhbir.get(u["fak"], 0) <= 0:
 		return oyun.hata("%s içinde muhbir ağın yok; araştırma için en az 1 seviye gerekir." % oyun.hakim_ad(u["fak"]))
-	if not oyun.harcama(ARASTIR_BEDEL, "kirli"):
+	if not oyun.harcama(ARASTIR_BEDEL, "kirli", "Koz"):
 		return oyun.hata("Araştırma için %s lazım." % oyun.para(ARASTIR_BEDEL))
 	_k()["arastir"].append({"uid": uid, "bitis": oyun.t + ARASTIR_GUN * oyun.DAY})
 	oyun.degisti.emit()

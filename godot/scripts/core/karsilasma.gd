@@ -101,7 +101,7 @@ func uygula(g: Dictionary, id: String) -> Dictionary:
 			return _r("Yollarınız ayrıldı.")
 		"pazarlik":
 			var m: int = 25 * g["kisi"]
-			if not oyun.harcama(m, "kirli"):
+			if not oyun.harcama(m, "kirli", "Sokak karşılaşması"):
 				return _r("Yeterli kirli paran yok ($%d lazım)." % m, "bad", false)
 			gruplar.serbest_birak(g, 1440)
 			if g.has("lider"):
@@ -146,6 +146,7 @@ func uygula(g: Dictionary, id: String) -> Dictionary:
 			return _r("Ellerini kaldırdın. Ceplerini boşalttılar ($%d) ama dokunmadılar." % kayip, "bad")
 		"haraci":
 			var al: int = g["kisi"] * 15
+			oyun.kal("Sokak karşılaşması")
 			oyun.kirli += al
 			gruplar.serbest_birak(g, 1440)
 			_bolge_tan(g, 1.0)
@@ -154,7 +155,7 @@ func uygula(g: Dictionary, id: String) -> Dictionary:
 		"rusvet_ara":
 			var ara2 := _ara(g)
 			var m3 := _ara_rusvet(ara2)
-			if not oyun.harcama(m3, "kirli"):
+			if not oyun.harcama(m3, "kirli", "Sokak karşılaşması"):
 				return _r("Yeterli kirli paran yok ($%d lazım)." % m3, "bad", false)
 			var pr := clampf(0.6 + oyun.yet_k.etki("rusvet") * 0.5 - oyun.aile_k.etki("rusvet") * 0.5 + oyun.kis_k.oz("rusvet") * 0.3 - oyun.arama / 200.0, 0.2, 0.92)
 			if rng.randf() < pr:
@@ -167,7 +168,7 @@ func uygula(g: Dictionary, id: String) -> Dictionary:
 			return _r("Rüşveti reddedip seni sıkıştırdılar! Para gitti, arama arttı.", "bad", false)
 		"rusvet":
 			var m2 := int(oyun.arama * 8)
-			if not oyun.harcama(m2, "kirli"):
+			if not oyun.harcama(m2, "kirli", "Sokak karşılaşması"):
 				return _r("Yeterli kirli paran yok ($%d lazım)." % m2, "bad", false)
 			if rng.randf() < 0.7:
 				oyun.arama = maxf(0.0, oyun.arama - 25.0)
@@ -178,12 +179,12 @@ func uygula(g: Dictionary, id: String) -> Dictionary:
 			return _r("Rüşveti reddedip seni sıkıştırdılar! Para gitti, arama arttı.", "bad", false)
 		"bahsis":
 			if g["tur"] == "polis":
-				if not oyun.harcama(30, "kirli"):
+				if not oyun.harcama(30, "kirli", "Sokak karşılaşması"):
 					return _r("Yeterli kirli paran yok.", "bad", false)
 				oyun.arama = maxf(0.0, oyun.arama - 8.0)
 				gruplar.serbest_birak(g, 240)
 				return _r("Sigara parası verdin. Gülümsediler, gözleri yumuşadı.", "good")
-			if not oyun.harcama(5, "temiz"):
+			if not oyun.harcama(5, "temiz", "Sokak karşılaşması"):
 				return _r("Yeterli temiz paran yok.", "bad", false)
 			var b: Dictionary = oyun.bolge[_bolge_id(g)]
 			b["sev"] = minf(100.0, b["sev"] + 1.5)
@@ -193,6 +194,7 @@ func uygula(g: Dictionary, id: String) -> Dictionary:
 			var b2: Dictionary = oyun.bolge[_bolge_id(g)]
 			var al2 := int((10 + rng.randi() % 21) * clampf(1.0 - float(b2["kor"]) / 120.0, 0.15, 1.0))
 			b2["goz_t"] = oyun.t + 720
+			oyun.kal("Sokak karşılaşması")
 			oyun.kirli += al2
 			b2["kor"] = minf(100.0, b2["kor"] + 1.5)
 			b2["sev"] = maxf(0.0, b2["sev"] - 2.0)
@@ -227,17 +229,21 @@ func _bolge_tan(g: Dictionary, d: float) -> void:
 func _para_ode(m: int) -> int:
 	var odenen := 0
 	var k := mini(int(oyun.kirli), m)
+	oyun.kal("Sokak karşılaşması")
 	oyun.kirli -= k
 	odenen += k
 	var t := mini(int(oyun.temiz), m - k)
+	oyun.kal("Sokak karşılaşması")
 	oyun.temiz -= t
 	return odenen + t
 
 func _para_orani(o: float) -> int:
 	var top := 0
 	var a := int(oyun.kirli * o)
+	oyun.kal("Sokak karşılaşması")
 	oyun.kirli -= a
 	var b := int(oyun.temiz * o)
+	oyun.kal("Sokak karşılaşması")
 	oyun.temiz -= b
 	top = a + b
 	return top
@@ -317,6 +323,7 @@ func savas_bitir(g: Dictionary, s: Dictionary) -> Dictionary:
 			if g["tur"] == "rakip" and not s.get("lider_olu", false):
 				metin += oyun.sil_k.ganimet_rastgele()
 			if g["tur"] == "rakip":
+				oyun.kal("Sokak karşılaşması")
 				oyun.kirli += olen * 20
 				metin += " Ganimet: $%d kirli para." % (olen * 20)
 				_bolge_tan(g, 3.0)
@@ -355,6 +362,7 @@ func _carpis(g: Dictionary, ceza: float, giris_yazi: String) -> Dictionary:
 		var metin := "%s Çatışmayı kazandın: %s ekibinden %d kişi yere serildi." % [giris_yazi, ad, kayip_dusman]
 		if g["tur"] == "rakip":
 			var ganimet := kayip_dusman * 20
+			oyun.kal("Sokak karşılaşması")
 			oyun.kirli += ganimet
 			metin += " Ganimet: $%d kirli para." % ganimet
 			_bolge_tan(g, 3.0)

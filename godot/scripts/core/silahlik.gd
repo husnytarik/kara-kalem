@@ -196,7 +196,7 @@ func gozluk_al() -> Dictionary:
 		return oyun.hata("Gözlüğe ihtiyacın yok.")
 	if oyun.kis.get("gozluk", false):
 		return oyun.hata("Zaten gözlüğün var.")
-	if not oyun.harcama(45.0, "temiz"):
+	if not oyun.harcama(45.0, "temiz", "Silah"):
 		return oyun.hata("Temiz para yetmiyor ($45).")
 	oyun.kis["gozluk"] = true
 	oyun.kayit("Gözlük taktırdın: miyopluğun kısmen düzeldi.", "good")
@@ -341,7 +341,7 @@ func al(tip: String) -> Dictionary:
 	if not KATALOG.has(tip) or tip == "yumruk":
 		return oyun.hata("Böyle bir silah yok.")
 	var f := fiyat(tip)
-	if not oyun.harcama(f, "kirli"):
+	if not oyun.harcama(f, "kirli", "Silah"):
 		return oyun.hata("Kirli para yetmiyor ($%d)." % f)
 	var w := ver(tip, "satin")
 	var yer := "u"
@@ -361,7 +361,7 @@ func mermi_fiyat(kal: String) -> int:
 
 func mermi_al(kal: String) -> Dictionary:
 	var f := mermi_fiyat(kal)
-	if not oyun.harcama(f, "kirli"):
+	if not oyun.harcama(f, "kirli", "Silah"):
 		return oyun.hata("Kirli para yetmiyor ($%d)." % f)
 	var yer := "u"
 	if yuk("u") + KUTU * float(KAL[kal]["agirlik"]) > kapasite("u"):
@@ -383,6 +383,7 @@ func sat(uid: int) -> Dictionary:
 	if w["prestij_ek"] >= 15.0 or w["sahip"] != "":
 		return oyun.hata("Bu silah senin hikâyen; satmazsın.")
 	var f := sat_fiyat(w)
+	oyun.kal("Silah")
 	oyun.kirli += f
 	if oyun.sil["eldeki"] == uid:
 		oyun.sil["eldeki"] = 0
@@ -411,7 +412,7 @@ func parca_yap(uid: int, p: String) -> Dictionary:
 	var f := parca_maliyet(w, p)
 	if f < 0:
 		return oyun.hata("Bu parça son seviyede.")
-	if not oyun.harcama(f, "kirli"):
+	if not oyun.harcama(f, "kirli", "Silah"):
 		return oyun.hata("Kirli para yetmiyor ($%d)." % f)
 	w["mod"][p] = lv(w, p) + 1
 	oyun.bekle(60 * lv(w, p))
@@ -426,7 +427,7 @@ func bakim(uid: int) -> Dictionary:
 	if w["durum"] >= 99.0:
 		return oyun.hata("Silah zaten pırıl pırıl.")
 	var f := int(round(6.0 * (1.0 - mekan_indirim("bakim"))))
-	if not oyun.harcama(f, "temiz"):
+	if not oyun.harcama(f, "temiz", "Silah"):
 		return oyun.hata("Temiz para yetmiyor (%s)." % oyun.para(f))
 	w["durum"] = minf(100.0, w["durum"] + 35.0 + 40.0 * oyun.yet_k.etki("tamir"))
 	oyun.yet_k.ekle("bakim", 0.5)
@@ -593,7 +594,7 @@ func poligon() -> Dictionary:
 		kal = KATALOG[w["tip"]]["kal"]
 	if kal != "" and muh("u", kal) < 15:
 		return oyun.hata("Poligon için en az 15 mermi lazım.")
-	if not oyun.harcama(20.0, "temiz"):
+	if not oyun.harcama(20.0, "temiz", "Silah"):
 		return oyun.hata("Temiz para yetmiyor ($20).")
 	if kal != "":
 		muh_ekle("u", kal, -15)
@@ -622,7 +623,7 @@ func ruhsat_al() -> Dictionary:
 	if oyun.arama >= 40.0:
 		return oyun.hata("Dosyan kabarık; memur ruhsat vermiyor.")
 	var f: float = 200.0 * (1.0 - 0.3 * oyun.yet_k.etki("rusvet") + oyun.aile_k.etki("rusvet"))
-	if not oyun.harcama(f, "temiz"):
+	if not oyun.harcama(f, "temiz", "Silah"):
 		return oyun.hata("Temiz para yetmiyor (%s)." % oyun.para(f))
 	oyun.sil["ruhsat"] = oyun.t + 180 * oyun.DAY
 	oyun.kayit("Tabanca ruhsatı çıkardın (Sullivan Yasası): 180 gün geçerli.", "good")
@@ -685,7 +686,7 @@ func emanetten_al(uid: int) -> Dictionary:
 	for w in oyun.sil["emanet"]:
 		if w["uid"] == uid:
 			var f := emanet_fiyat(w)
-			if not oyun.harcama(f, "kirli"):
+			if not oyun.harcama(f, "kirli", "Silah"):
 				return oyun.hata("Kirli para yetmiyor ($%d)." % f)
 			oyun.sil["emanet"].erase(w)
 			w["yer"] = "e"

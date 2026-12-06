@@ -218,7 +218,7 @@ func isletme_al(j: String) -> Dictionary:
 		return oyun.hata("Bu işletme zaten senin.")
 	if M["beceri"][j] < 20.0:
 		return oyun.hata("%s almak için bu işte en az \"Tecrübeli\" olmalısın (beceri 20)." % m["isletme"])
-	if not oyun.harcama(float(m["fiyat"]), "temiz"):
+	if not oyun.harcama(float(m["fiyat"]), "temiz", "Meslek"):
 		return oyun.hata("Temiz para yetmiyor (%s)." % oyun.para(m["fiyat"]))
 	M["isletme"][j] = {"t": oyun.t}
 	oyun.kayit("%s satın aldın (%s). Gelir her ay doğrudan kasana girer; tecrüben (%%%d) ve mevsim belirler." % [m["isletme"], oyun.para(m["fiyat"]), int(M["beceri"][j])], "good")
@@ -251,7 +251,7 @@ func ay() -> void:
 	var adlar: Array = []
 	for j in M["isletme"]:
 		var g := int(round(isletme_gelir(j) * donem_carpan(j)))
-		oyun.yasal(g)
+		oyun.yasal(g, "Meslek geliri · " + str(MESLEKLER[j].get("ad", j)))
 		top += g
 		adlar.append(MESLEKLER[j]["isletme"])
 		if j == "berber":

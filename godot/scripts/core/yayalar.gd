@@ -160,6 +160,8 @@ func _process(delta: float) -> void:
 	if oyuncu == null or _yol.is_empty():
 		return
 	_fare_isim(delta)
+	_konusma(delta)
+	_gazeteci_guncelle(delta)
 	var uz: float = kamera.mesafe
 	var saat: float = fmod(float(oyun.t), float(oyun.DAY)) / 60.0
 	# yoğunluk: gündüz tam, akşam azalır, gece neredeyse ıssız
@@ -330,3 +332,131 @@ func test_hedef(araba: bool) -> bool:
 			en = d
 			test_fare = sp
 	return en < 1e9
+
+# ---------- sakin konuşma baloncukları: kısa söylentiler, oyunun durumuna göre ----------
+var _kb: Label3D
+var _kb_sure := 0.0
+var _kb_bekle := 6.0
+var _kb_ajan: Dictionary = {}
+
+func _soylenti() -> String:
+	var l: Array = ["Bu soğukta iş yok, para yok...", "Duydun mu? Yine bir ev soyulmuş.", "Gazeteyi okudun mu bugün?", "Kira yine arttı, bu böyle gitmez.", "Şu yeni gelen kim ola ki?"]
+	var hv: Dictionary = oyun.hava()
+	if hv["tur"] == "yagmur":
+		l.append_array(["Bu yağmur hiç dinmeyecek mi?", "Şemsiyem yok, sırılsıklam oldum."])
+	elif hv["tur"] == "kar":
+		l.append_array(["Kar yine bastırdı...", "Ellerimi hissetmiyorum."])
+	if oyun.mevsim() == "Yaz":
+		l.append("Bu sıcakta insan nefes alamıyor.")
+	if oyun.arama > 40.0:
+		l.append_array(["Polisler bir yeri arıyormuş...", "Sokakta bir sürü polis var."])
+	var sg: Dictionary = oyun.kis_k.salgin()
+	if not sg.is_empty():
+		l.append_array(["Hastalık yayılıyor, dışarı çıkmayın.", "Komşunun çocuğu da yatağa düştü."])
+	var b: String = oyun.oyuncu_bolge
+	if b != "" and oyun.bolge.has(b):
+		var h: String = oyun.hakim_of(b)
+		if h != "":
+			l.append_array(["Buraların sahibi %s, bilirsin." % oyun.hakim_ad(h), "%s'a haraç vermeden dükkân açılmaz." % oyun.hakim_ad(h)])
+		else:
+			l.append("Buranın başında kimse yok, kafa kafaya gidiyoruz.")
+	return l[randi() % l.size()]
+
+func _konusma(delta: float) -> void:
+	if _kb == null:
+		_kb = Label3D.new()
+		_kb.font = load("res://scripts/ui/tema.gd").yazi_tipi()
+		_kb.font_size = 34
+		_kb.pixel_size = 0.03
+		_kb.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		_kb.no_depth_test = true
+		_kb.outline_size = 12
+		_kb.modulate = Color(1, 0.97, 0.85, 0.95)
+		_kb.render_priority = 4
+		_kb.visible = false
+		add_child(_kb)
+	if _kb_sure > 0.0:
+		_kb_sure -= delta
+		if _kb_sure <= 0.0 or _kb_ajan.is_empty() or not (_kb_ajan["n"] as Node3D).visible:
+			_kb.visible = false
+			_kb_sure = 0.0
+		else:
+			_kb.global_position = (_kb_ajan["n"] as Node3D).global_position + Vector3(0, 6.4, 0)
+		return
+	_kb_bekle -= delta
+	if _kb_bekle > 0.0:
+		return
+	_kb_bekle = randf_range(7.0, 13.0)
+	var saat: float = fmod(float(oyun.t), float(oyun.DAY)) / 60.0
+	if saat < 6.0 or saat >= 23.0:
+		return
+	var en: Dictionary = {}
+	var en_uz := 24.0
+	for a in _ajan:
+		if a["araba"]:
+			continue
+		var n: Node3D = a["n"]
+		if not n.visible:
+			continue
+		var d := n.global_position.distance_to(oyuncu.global_position)
+		if d > 6.0 and d < en_uz:
+			en_uz = d
+			en = a
+	if en.is_empty():
+		return
+	_kb_ajan = en
+	_kb.text = _soylenti()
+	_kb.visible = true
+	_kb_sure = 5.0
+
+# ---------- gazete satan çocuk: sabahları evin yakınında durur; tıklayınca gazete açılır ----------
+var _gz: Node3D
+var _gz_et: Label3D
+var _gz_faz := 0.0
+var _gz_ev := -2
+var _gz_p := Vector3.ZERO
+
+func _gazeteci_guncelle(delta: float) -> void:
+	var saat: float = fmod(float(oyun.t), float(oyun.DAY)) / 60.0
+	var ev: int = oyun._ev
+	var acik: bool = saat >= 6.0 and saat < 12.0 and ev >= 0 and ev < harita.yerler.size()
+	if _gz == null:
+		if not acik:
+			return
+		_gz = Cubuk.kisi(Color("6b5a3a"), Color("d2a98a"))
+		_gz.scale = Vector3.ONE * 2.0
+		add_child(_gz)
+		_gz_et = Label3D.new()
+		_gz_et.font = load("res://scripts/ui/tema.gd").yazi_tipi()
+		_gz_et.font_size = 34
+		_gz_et.pixel_size = 0.03
+		_gz_et.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		_gz_et.no_depth_test = true
+		_gz_et.outline_size = 12
+		_gz_et.modulate = Color(1, 0.9, 0.55, 0.96)
+		_gz_et.render_priority = 4
+		_gz_et.text = "Gazete! Taze haberler!"
+		add_child(_gz_et)
+	_gz.visible = acik
+	if not acik:
+		_gz_et.visible = false
+		return
+	if _gz_ev != ev:
+		_gz_ev = ev
+		var kp: Vector3 = harita.kapi_nokta(ev, oyuncu.global_position)
+		_gz_p = harita.serbest_nokta(kp + Vector3(2.5, 0, 2.5))
+	var p: Vector3 = _gz_p
+	_gz.global_position = p
+	_gz_faz += delta
+	_gz.get_child(0).position.y = absf(sin(_gz_faz * 3.0)) * 0.05
+	var yakin: bool = oyuncu.global_position.distance_to(p) < 22.0
+	_gz_et.visible = yakin and fmod(_gz_faz, 9.0) < 5.0
+	_gz_et.global_position = p + Vector3(0, 5.2, 0)
+
+# Fare ışını gazete çocuğuna değiyor mu? (sokak.gd tıklamada çağırır)
+func gazeteci_isinla(o: Vector3, d: Vector3) -> bool:
+	if _gz == null or not _gz.visible:
+		return false
+	var p: Vector3 = _gz.global_position + Vector3(0, 2.0, 0)
+	var t := maxf((p - o).dot(d), 0.0)
+	return p.distance_to(o + d * t) < 2.2

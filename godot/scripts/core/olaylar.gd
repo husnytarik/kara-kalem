@@ -335,6 +335,7 @@ func _uygula_etki(fx: String) -> void:
 			"tef":
 				oyun.kotu["tef"] = maxf(0.0, float(oyun.kotu["tef"]) + v * _olc())
 				if v > 0.0:
+					oyun.kal("Olay")
 					oyun.kirli += v * _olc()
 			"ger":
 				if _f != "":

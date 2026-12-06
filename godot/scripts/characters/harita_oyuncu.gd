@@ -56,7 +56,10 @@ func _renk(c: Color, ismesiz: bool) -> StandardMaterial3D:
 var kilitli := false   # çalışırken yürüyemezsin
 var iceride := -1      # bir binanın içindeysen bina indeksi (haritada görünmezsin)
 
+var _giris := Vector3.ZERO
+
 func gir(i: int) -> void:
+	_giris = global_position
 	iceride = i
 	_yol = PackedVector3Array()
 	visible = false
@@ -64,7 +67,11 @@ func gir(i: int) -> void:
 func cik() -> void:
 	if iceride < 0:
 		return
-	global_position = harita.serbest_nokta(harita.yerler[iceride]["pos"])
+	var ab: AABB = harita.yerler[iceride]["aabb"]
+	if ab.grow(6.0).has_point(Vector3(_giris.x, ab.position.y + ab.size.y * 0.5, _giris.z)):
+		global_position = harita.serbest_nokta(_giris)   # girdiğin yerden çık
+	else:
+		global_position = harita.kapi_nokta(iceride, _giris)
 	iceride = -1
 	visible = true
 

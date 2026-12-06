@@ -41,7 +41,7 @@ func yuzde_ayarla(v: int) -> void:
 func camasir_al() -> Dictionary:
 	if oyun.akl["camasir"]:
 		return oyun.hata("Çamaşırhane zaten senin.")
-	if not oyun.harcama(float(CAMASIR_FIYAT), "temiz"):
+	if not oyun.harcama(float(CAMASIR_FIYAT), "temiz", "Aklama ve vergi"):
 		return oyun.hata("Temiz para yetmiyor (%s)." % oyun.para(CAMASIR_FIYAT))
 	oyun.akl["camasir"] = true
 	oyun.kayit("Çamaşırhane aldın (%s). Nakit akışı kirli parayı aklamak için ideal." % oyun.para(CAMASIR_FIYAT), "good")
@@ -51,12 +51,15 @@ func camasir_al() -> Dictionary:
 func ay() -> void:
 	var a: Dictionary = oyun.akl
 	if a["camasir"]:
+		oyun.kal("Çamaşırhane geliri")
 		oyun.temiz += CAMASIR_CIRO
 		a["yasal"] += CAMASIR_CIRO
 	var p := plan()
 	var akl_tutar: float = p["tutar"]
 	if akl_tutar > 0.0:
+		oyun.kal("Aklama (kirliden çıkan)")
 		oyun.kirli -= akl_tutar
+		oyun.kal("Aklama (temize giren)")
 		oyun.temiz += akl_tutar * (1.0 - p["ucret"])
 		oyun.kayit("AKLAMA: %s kirli → %s temiz (kapasite %s, kesinti %%%d)." % [oyun.para(akl_tutar), oyun.para(akl_tutar * (1.0 - p["ucret"])), oyun.para(p["kap"]), int(round(p["ucret"] * 100.0))], "info")
 		if akl_tutar > p["kap"] * 1.001:
@@ -68,6 +71,7 @@ func ay() -> void:
 	var vergi := maxf(0.0, (a["yasal"] - oyun.adamlar.size() * oyun.EKIP_MAAS) * VERGI)
 	if vergi > 0.0:
 		if oyun.temiz >= vergi:
+			oyun.kal("Vergi")
 			oyun.temiz -= vergi
 		else:
 			a["suphe"] += 6.0
@@ -77,7 +81,7 @@ func ay() -> void:
 	# maliye denetimi
 	if a["suphe"] >= 50.0:
 		a["suphe"] = 20.0
-		oyun.harcama(300.0, "temiz")
+		oyun.harcama(300.0, "temiz", "Aklama ve vergi")
 		oyun.arama = minf(100.0, oyun.arama + 10.0)
 		oyun.kayit("MALİYE: defterler incelendi. $300 ceza, arama +10: kapasitenin çok üstünde para aklamıştın.", "bad")
 	a["suphe"] *= 0.8

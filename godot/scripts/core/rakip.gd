@@ -69,6 +69,7 @@ func ay() -> void:
 		_genislet(f)
 		_sokak_hayati(f)
 		_baski(f)
+		_ittifak_ay(f)
 		_dogal(f)
 		_sadakat(f)
 		_ihanet(f)
@@ -291,7 +292,7 @@ const BARIS_BEDEL := 250.0
 func baris_teklif(f: String) -> Dictionary:
 	if not oyun.gerginlik.savasta("oyuncu", f):
 		return {"ok": false, "m": "%s ile savaşta değilsin." % _ad(f)}
-	if not oyun.harcama(BARIS_BEDEL, "kirli"):
+	if not oyun.harcama(BARIS_BEDEL, "kirli", "Diplomasi"):
 		return {"ok": false, "m": "Arabuluculuk hediyesi için $%d kirli para lazım." % int(BARIS_BEDEL)}
 	var d: Dictionary = fk(f)
 	var p: float = 0.35 + (0.25 if d["moral"] < 40.0 else 0.0) + (0.1 if d["kasa"] < 0.0 else 0.0) - oyun.ofke[f] / 200.0
@@ -300,6 +301,57 @@ func baris_teklif(f: String) -> Dictionary:
 		oyun.ofke[f] *= 0.5
 		return {"ok": true, "m": "%s barışa razı oldu. Savaş bitti." % _ad(f)}
 	return {"ok": false, "m": "%s teklifi reddetti; hediyeni cebine koydu." % _ad(f)}
+
+# ---------- diplomasi: ittifak, hediye ----------
+const ITTIFAK_BEDEL := 400.0
+const ITTIFAK_SURE := 60 * 1440
+const HEDIYE_BEDEL := 120.0
+
+func ittifak_var(f: String) -> bool:
+	return oyun.ittifak.get(f, 0) > oyun.t
+
+func ittifak_teklif(f: String) -> Dictionary:
+	if ittifak_var(f):
+		return {"ok": false, "m": "%s ile zaten ittifaktasın." % _ad(f)}
+	if oyun.gerginlik.savasta("oyuncu", f):
+		return {"ok": false, "m": "Savaştayken ittifak olmaz; önce barış yap."}
+	if oyun.ofke[f] >= 45.0:
+		return {"ok": false, "m": "%s sana çok öfkeli; elçini içeri almadı. Önce hediye gönder." % _ad(f)}
+	if not oyun.harcama(ITTIFAK_BEDEL, "kirli", "Diplomasi"):
+		return {"ok": false, "m": "İttifak hediyesi için $%d kirli para lazım." % int(ITTIFAK_BEDEL)}
+	var k: float = oyun.ozet.get("stat", {}).get("karizma", 5)
+	var p: float = clampf(0.3 + k * 0.03 + (0.15 if oyun.gerginlik.gerginlik("oyuncu", f) < 3.0 else 0.0) - oyun.ofke[f] / 150.0, 0.1, 0.85)
+	if oyun.rng.randf() < p:
+		oyun.ittifak[f] = oyun.t + ITTIFAK_SURE
+		oyun.ofke[f] *= 0.5
+		oyun.kayit("İTTİFAK: %s ile 2 ay sürecek bir anlaşma yaptın. Seni sıkıştırmayacak; ama mahallesine girersen bozulur." % _ad(f), "good")
+		return {"ok": true, "m": "%s ittifakı kabul etti (60 gün)." % _ad(f)}
+	return {"ok": false, "m": "%s teklifi geri çevirdi; hediyeni cebine koydu." % _ad(f)}
+
+func hediye(f: String) -> Dictionary:
+	if not oyun.harcama(HEDIYE_BEDEL, "kirli", "Diplomasi"):
+		return {"ok": false, "m": "Hediye için $%d kirli para lazım." % int(HEDIYE_BEDEL)}
+	oyun.ofke[f] = maxf(0.0, oyun.ofke[f] - 12.0)
+	return {"ok": true, "m": "%s hediyeni beğendi: öfke −12." % _ad(f)}
+
+# Aylık: süre biter ya da müttefikin mahallesine girersen ittifak bozulur; müttefik ara sıra küçük pay gönderir.
+func _ittifak_ay(f: String) -> void:
+	if not oyun.ittifak.has(f):
+		return
+	if oyun.ittifak[f] <= oyun.t:
+		oyun.ittifak.erase(f)
+		oyun.kayit("%s ile ittifak süresi doldu." % _ad(f), "info")
+		return
+	for id in oyun.bolge:
+		if oyun.hakim_of(id) == f and oyun.bolge[id]["inf"].get("oyuncu", 0.0) > 15.0:
+			oyun.ittifak.erase(f)
+			oyun.ofke[f] = minf(100.0, oyun.ofke[f] + 20.0)
+			oyun.kayit("%s, mahallesine girdiğin için ittifakı bozdu!" % _ad(f), "bad")
+			return
+	if oyun.rng.randf() < 0.5:
+		oyun.kal("İttifak hediyesi")
+		oyun.kirli += 40.0
+		oyun.kayit("%s müttefik payı olarak $40 gönderdi." % _ad(f), "good")
 
 # Panel özeti
 func ozet(f: String) -> String:
@@ -459,7 +511,7 @@ func _sokak_hayati(f: String) -> void:
 
 # Oyuncu bir yerde nüfuz kuruyorsa, saldırgan aileler onu sıkıştırır: nüfuz kemirir, gerginlik yükseltir, savaş açar.
 func _baski(f: String) -> void:
-	if oyun.koz_k.kalkan_var(f) or oyun.ilgi_k.sakin():
+	if ittifak_var(f) or oyun.koz_k.kalkan_var(f) or oyun.ilgi_k.sakin():
 		return
 	var d: Dictionary = fk(f)
 	if d["kasa"] < 100.0 or d["moral"] < 30.0:

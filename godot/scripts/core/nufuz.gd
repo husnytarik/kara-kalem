@@ -36,7 +36,7 @@ func rusvet_ver(k: String) -> Dictionary:
 	if d >= 100.0:
 		return oyun.hata("Zaten tam dokunulmazlık.")
 	var ucret: float = ucret_k(k)
-	if not oyun.harcama(ucret, "kirli"):
+	if not oyun.harcama(ucret, "kirli", "Nüfuz ve rüşvet"):
 		return oyun.hata("Para yetmiyor (%s)." % oyun.para(ucret))
 	_n()["dokun"][k] = minf(100.0, d + 15.0)
 	oyun.kayit("%s'e rüşvet gitti. Dokunulmazlık %d." % [KISI[k]["ad"], int(dokun(k))], "info")
@@ -53,7 +53,7 @@ func fed_ekle(v: float) -> void:
 	_n()["fed"] = clampf(fed() + v, 0.0, 100.0)
 
 func avukat() -> Dictionary:
-	if not oyun.harcama(AVUKAT_UCRET, "temiz"):
+	if not oyun.harcama(AVUKAT_UCRET, "temiz", "Nüfuz ve rüşvet"):
 		return oyun.hata("Avukat için temiz para yetmiyor (%s)." % oyun.para(AVUKAT_UCRET))
 	fed_ekle(-25.0)
 	oyun.kayit("Avukat federal dosyayı yavaşlattı: Federal ilgi −25.", "good")
@@ -76,7 +76,7 @@ func sadakat(a: Dictionary) -> float:
 func mal_al() -> Dictionary:
 	if _n()["mal"]:
 		return oyun.hata("Zaten bir malikânen var.")
-	if not oyun.harcama(MAL_FIYAT, "temiz"):
+	if not oyun.harcama(MAL_FIYAT, "temiz", "Nüfuz ve rüşvet"):
 		return oyun.hata("Malikâne için temiz para yetmiyor (%s)." % oyun.para(MAL_FIYAT))
 	_n()["mal"] = true
 	oyun.kaz_k.ver("malikane")
@@ -91,7 +91,7 @@ func parti() -> Dictionary:
 	var g: int = oyun.t / oyun.DAY
 	if g - int(_n()["parti"]) < 10:
 		return oyun.hata("Son partiden beri 10 gün geçmedi.")
-	if not oyun.harcama(PARTI_UCRET, "temiz"):
+	if not oyun.harcama(PARTI_UCRET, "temiz", "Nüfuz ve rüşvet"):
 		return oyun.hata("Parti için temiz para yetmiyor (%s)." % oyun.para(PARTI_UCRET))
 	_n()["parti"] = g
 	for a in oyun.adamlar:
@@ -128,7 +128,9 @@ func gun() -> void:
 		else:
 			var el: float = oyun.kirli * 0.5
 			var vergi: float = oyun.temiz * 0.25
+			oyun.kal("Nüfuz ve rüşvet")
 			oyun.kirli -= el
+			oyun.kal("Vergi")
 			oyun.temiz -= vergi
 			n["fed"] = 40.0
 			oyun.un["saygi"] = maxf(-50.0, oyun.un["saygi"] - 10.0)
@@ -145,6 +147,7 @@ func _federal_olay() -> void:
 	match r:
 		0:
 			var el: float = oyun.kirli * 0.3
+			oyun.kal("Nüfuz ve rüşvet")
 			oyun.kirli -= el
 			oyun.kayit("Federal ajanlar kasaya el koydu: kirli paranın %30'u (%s) gitti." % oyun.para(el), "bad")
 		1:
@@ -152,6 +155,7 @@ func _federal_olay() -> void:
 			oyun.kayit("Federal ajanlar mahallede soru soruyor. Dosya +15.", "bad")
 		2:
 			var vergi: float = minf(oyun.temiz, 500.0 + oyun.temiz * 0.1)
+			oyun.kal("Vergi")
 			oyun.temiz -= vergi
 			oyun.kayit("Vergi dairesi denetim yaptı: %s ceza ödedin." % oyun.para(vergi), "bad")
 	fed_ekle(-10.0)
@@ -167,6 +171,7 @@ func ay() -> void:
 		var p: float = 0.25 * (1.0 + oyun.aile_k.etki("darbe")) * (1.0 - sadakat(a) / 30.0 * 0.5)
 		if rng.randf() < clampf(p, 0.0, 0.8):
 			var calinan: float = oyun.kirli * 0.15
+			oyun.kal("Nüfuz ve rüşvet")
 			oyun.kirli -= calinan
 			oyun.adamlar.erase(a)
 			oyun.arama = minf(100.0, oyun.arama + 8.0 * (1.0 + oyun.aile_k.etki("muhbir")))

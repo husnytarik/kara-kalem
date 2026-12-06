@@ -141,7 +141,7 @@ func _bahis_satiri() -> void:
 		bt.disabled = v == _bahis or (_oyun_ad == "poker" and _poker_faz == 1)
 
 func _ode(f: float) -> bool:
-	if not oyun.harcama(f, "kirli"):
+	if not oyun.harcama(f, "kirli", "Kumar masası"):
 		_durum.text = "Kirli para yetmiyor (%s)." % oyun.para(f)
 		return false
 	return true
@@ -149,6 +149,7 @@ func _ode(f: float) -> bool:
 func _sonuc(net: float, metin: String) -> void:
 	# net: bahise göre kazanç (bahis zaten düşüldü; kazançta geri verilen toplam eklenir)
 	if net > 0.0:
+		oyun.kal("Kumar masası")
 		oyun.kirli += net
 		if net - _bahis >= 200.0:
 			oyun.kaz_k.ver("kumar_zengin")
@@ -272,6 +273,7 @@ func _zar_at() -> void:
 			_sonuc(0.0, "zarda kaybettin")
 		_:
 			_durum.text = "Berabere, bahis iade."
+			oyun.kal("Kumar masası")
 			oyun.kirli += _bahis
 			_para_yaz()
 
@@ -570,6 +572,7 @@ func _poker_ac() -> void:
 		_sonuc(bs * 2.0, "pokerde kazandın")
 	elif a == b:
 		_durum.text = "Berabere, bahis iade."
+		oyun.kal("Kumar masası")
 		oyun.kirli += bs
 		_para_yaz()
 	else:

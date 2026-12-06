@@ -52,7 +52,7 @@ func mal_al(i: int, carp: float = 1.0) -> Dictionary:
 	var b := int(ceil(mal_bedeli(i) * carp))
 	if b <= 0:
 		return o.hata("Raflar zaten dolu.")
-	if not o.harcama(b, "temiz"):
+	if not o.harcama(b, "temiz", "İşletme masrafı"):
 		return o.hata("Mal için %s temiz para lazım." % o.para(b))
 	r["stok"] = 100.0
 	o.degisti.emit()
@@ -100,6 +100,7 @@ func _raf(i: int, r: Dictionary) -> void:
 		if rng.randf() < 0.09 * clampf(1.2 - p["sadakat"] / 100.0, 0.1, 1.0):
 			var m := mini(int(o.temiz), int(o.haftalik(i) * rng.randf_range(0.3, 0.8)))
 			if m > 0:
+				o.kal("İşletme masrafı · " + _ad(i))
 				o.temiz -= m
 				p["supheli"] = mini(100, p["supheli"] + 20)
 				o.kayit("%s: sen yokken kasadan $%d eksildi." % [_ad(i), m], "bad")
@@ -157,7 +158,7 @@ func tut(i: int, usta: bool) -> Dictionary:
 	if r["personel"].size() >= PERSONEL_MAX:
 		return o.hata("Bu işletmede en fazla %d personel çalışır." % PERSONEL_MAX)
 	var ucret := 250 if usta else 80
-	if not o.harcama(ucret, "temiz"):
+	if not o.harcama(ucret, "temiz", "İşletme masrafı"):
 		return o.hata("Temiz para yetmiyor ($%d)." % ucret)
 	o._pid += 1
 	var p := {"pid": o._pid, "ad": o.ISIMLER[rng.randi() % o.ISIMLER.size()], "rol": rol_ad(i),
@@ -200,7 +201,7 @@ func sorustur(i: int, pid: int) -> Dictionary:
 		return o.hata("Personel bulunamadı.")
 	if o.adamlar.is_empty():
 		return o.hata("Soruşturmayı yürütecek bir adamın yok.")
-	if not o.harcama(60, "kirli"):
+	if not o.harcama(60, "kirli", "İşletme masrafı"):
 		return o.hata("Soruşturma için $60 kirli para lazım.")
 	var zeka := 0
 	for a in o.adamlar:
@@ -271,7 +272,7 @@ func muhbir_ayarla(f: String, seviye: int) -> Dictionary:
 		return o.tamam()
 	if seviye > mevcut:
 		var bedel := MUHBIR_KURULUM * (seviye - mevcut)
-		if not o.harcama(bedel, "kirli"):
+		if not o.harcama(bedel, "kirli", "İşletme masrafı"):
 			return o.hata("Muhbir ağı için $%d kirli para lazım." % bedel)
 	o.muhbir[f] = seviye
 	o.kayit("%s içinde muhbir ağın: seviye %d." % [o.FAK[f]["ad"], seviye], "info")
@@ -344,11 +345,13 @@ func _rastgele(i: int) -> bool:
 			o.kayit("%s: bozuk yiyecek çıktı, müşteriler yüzünü buruşturdu (itibar düştü)." % ad, "bad")
 		"denetim":
 			var ceza := mini(int(o.temiz), 60 + rng.randi() % 80)
+			o.kal("İşletme masrafı")
 			o.temiz -= ceza
 			r["itibar"] = maxf(0.0, r["itibar"] - 3.0)
 			o.kayit("%s: belediye denetçisi eksik buldu, $%d ceza kesti." % [ad, ceza], "warn")
 		"hirsiz":
 			var m := mini(int(o.temiz), 40 + rng.randi() % 120)
+			o.kal("İşletme masrafı")
 			o.temiz -= m
 			o.kayit("%s: kasadan $%d eksik çıktı." % [ad, m], "warn")
 		"ovgu":
@@ -357,6 +360,7 @@ func _rastgele(i: int) -> bool:
 			o.kayit("%s: gazetede iyi bir yazı çıktı, müşteri akını başladı." % ad, "good")
 		"yangin":
 			var h := mini(int(o.temiz), 150 + rng.randi() % 200)
+			o.kal("İşletme masrafı")
 			o.temiz -= h
 			r["olay"] = {"tur": tur, "ad": "Küçük yangın", "bitis": gun + 4, "carpan": 0.0}
 			o.kayit("%s: küçük bir yangın çıktı, 4 gün kapalı (tamirat $%d)." % [ad, h], "bad")
@@ -394,6 +398,7 @@ func _sabotaj(i: int, p: Dictionary) -> void:
 		o.kayit("%s: yemekten %d kişi zehirlendi%s! Mutfakta birileri oyun oynuyor olabilir." % [ad, hasta, ", %d kişi öldü" % ol if ol > 0 else ""], "bad")
 	elif rng.randf() < 0.5:
 		var m := mini(int(o.temiz), 250 + rng.randi() % 250)
+		o.kal("İşletme masrafı")
 		o.temiz -= m
 		o.kayit("%s: kasadan büyük bir miktar ($%d) kayboldu." % [ad, m], "bad")
 	else:
@@ -436,7 +441,7 @@ func ay() -> void:
 		if s <= 0:
 			continue
 		var gider := MUHBIR_GIDER * s
-		if not o.harcama(gider, "kirli"):
+		if not o.harcama(gider, "kirli", "İşletme masrafı"):
 			o.muhbir[f] = s - 1
 			o.kayit("%s içindeki muhbirlere ödeme yapamadın, ağın zayıfladı." % o.FAK[f]["ad"], "bad")
 			continue

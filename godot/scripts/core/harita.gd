@@ -214,6 +214,45 @@ func serbest_nokta(p: Vector3) -> Vector3:
 	var z := _gz0 + c.y + 0.5
 	return Vector3(x, yuk(x, z), z)
 
+# Bina çevresinde, "from" noktasına en yakın açık ve ana bölgeye bağlı nokta (binaya hangi yandan yaklaşılıyorsa o yan).
+func kapi_nokta(i: int, from: Vector3) -> Vector3:
+	var ab: AABB = yerler[i]["aabb"]
+	var en := Vector3.ZERO
+	var en_d := 1e18
+	var pay := 1.5
+	var x0 := ab.position.x - pay
+	var x1 := ab.end.x + pay
+	var z0 := ab.position.z - pay
+	var z1 := ab.end.z + pay
+	var aday: Array = []
+	var x := x0
+	while x <= x1:
+		aday.append(Vector2(x, z0))
+		aday.append(Vector2(x, z1))
+		x += 1.5
+	var z := z0
+	while z <= z1:
+		aday.append(Vector2(x0, z))
+		aday.append(Vector2(x1, z))
+		z += 1.5
+	if _bilesen.is_empty():
+		_bilesen_kur()
+	_ana_hucre(_acik(_hucre(yerler[i]["pos"])))   # ana bölge numarasını belirler
+	var w: int = _izgara.region.size.x
+	for q in aday:
+		var c := _hucre(Vector3(q.x, 0, q.y))
+		if not _izgara.is_in_boundsv(c) or _izgara.is_point_solid(c):
+			continue
+		if _ana_no != 0 and _bilesen[c.y * w + c.x] != _ana_no:
+			continue
+		var d: float = (q.x - from.x) * (q.x - from.x) + (q.y - from.z) * (q.y - from.z)
+		if d < en_d:
+			en_d = d
+			en = Vector3(q.x, 0, q.y)
+	if en_d > 1e17:
+		return serbest_nokta(yerler[i]["pos"])
+	return serbest_nokta(en)
+
 # Hücre kapalı bir cep içindeyse (binalar arasında sıkışık), en yakın ana (en büyük) bileşen hücresine kaydır.
 var _ana_no := 0
 func _ana_hucre(c: Vector2i) -> Vector2i:

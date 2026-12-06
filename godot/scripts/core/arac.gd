@@ -65,7 +65,7 @@ func adim(metre: float) -> void:
 	if rng.randf() < ariza_p100() / 100.0 * px / 100.0:
 		var masraf := int(round(30.0 * (1.0 - 0.5 * kolaylik())))
 		a["ariza"] = oyun.t + 90
-		oyun.harcama(float(masraf), "kirli")
+		oyun.harcama(float(masraf), "kirli", "Araba")
 		oyun.kayit("%s yolda bozuldu: 90 dakika yürüyeceksin. Tamir %s." % [T["ad"], oyun.para(masraf)], "bad")
 
 func al(tip: String) -> Dictionary:
@@ -75,7 +75,7 @@ func al(tip: String) -> Dictionary:
 	if a["tip"] != "":
 		return oyun.hata("Zaten bir araban var. Önce sat.")
 	var T: Dictionary = ARACLAR[tip]
-	if not oyun.harcama(float(T["fiyat"]), "temiz"):
+	if not oyun.harcama(float(T["fiyat"]), "temiz", "Araba"):
 		return oyun.hata("Temiz para yetmiyor (%s)." % oyun.para(T["fiyat"]))
 	a["tip"] = tip
 	a["yakit"] = T["tank"] * 0.5
@@ -90,6 +90,7 @@ func sat() -> Dictionary:
 		return oyun.hata("Araban yok.")
 	var T: Dictionary = ARACLAR[a["tip"]]
 	var g := int(round(T["fiyat"] * 0.6))
+	oyun.kal("Araba satışı")
 	oyun.temiz += g
 	oyun.kayit("%s satıldı (%s)." % [T["ad"], oyun.para(g)], "info")
 	a["tip"] = ""
@@ -115,7 +116,7 @@ func benzin_al() -> Dictionary:
 	var l := mini(int(floor(eksik)), int(floor((oyun.temiz + oyun.kirli) / f)))
 	if l < 1:
 		return oyun.hata("Benzin için para yetmiyor.")
-	oyun.harcama(l * f, "kirli")
+	oyun.harcama(l * f, "kirli", "Araba")
 	a["yakit"] += l
 	oyun.kayit("%d litre benzin aldın (%s)." % [l, oyun.para(l * f)], "info")
 	return oyun.tamam()
@@ -126,7 +127,7 @@ func ay() -> void:
 	if a["tip"] == "":
 		return
 	var g := bakim_gider()
-	if oyun.harcama(float(g), "kirli"):
+	if oyun.harcama(float(g), "kirli", "Araba"):
 		oyun.kayit("ARABA: %s bakım %s." % [ARACLAR[a["tip"]]["ad"], oyun.para(g)], "info")
 	else:
 		a["ariza"] = oyun.t + 3 * 1440

@@ -144,7 +144,7 @@ func evlen(i: int) -> Dictionary:
 	if i < 0 or i >= a["adaylar"].size():
 		return oyun.hata("Geçersiz aday.")
 	var ucret: float = EVLEN_UCRET * maxf(0.3, 1.0 + oyun.aile_k.etki("gider"))
-	if not oyun.harcama(ucret, "temiz"):
+	if not oyun.harcama(ucret, "temiz", "Aile (evlilik, çocuk)"):
 		return oyun.hata("Düğün için temiz para yetmiyor (%s)." % oyun.para(ucret))
 	var k: Dictionary = a["adaylar"][i]
 	a["kisiler"].append(k)
@@ -377,6 +377,7 @@ func test_hazirla() -> void:
 	var a := _a()
 	a["yas0"] = 52
 	es_adaylari_uret()
+	oyun.kal("Evlilik çeyizi")
 	oyun.temiz += 1000.0
 	evlen(0)
 	_dogum(es())

@@ -51,6 +51,16 @@ const ISIMLER_SOYAD := ["Romano", "Callahan", "Novak", "Weiss", "Santoro", "Doyl
 static func varsayilan() -> Dictionary:
 	return {"ad": "Sen", "yas": 30, "koken": "havaalani", "aile": "marchetti", "gecmis": "yok"}
 
+# Oyuncunun ailesinin adı: elle yazılmadıysa soyadından türer ("Romano Ailesi").
+static func aile_adi(p: Dictionary) -> String:
+	var a: String = str(p.get("aile_ad", "")).strip_edges()
+	if a != "":
+		return a
+	var parca: PackedStringArray = str(p.get("ad", "")).strip_edges().split(" ", false)
+	if parca.size() >= 2:
+		return "%s Ailesi" % parca[parca.size() - 1]
+	return "Senin Ailen"
+
 static func rastgele_ad() -> String:
 	return "%s %s" % [ISIMLER_AD[randi() % ISIMLER_AD.size()], ISIMLER_SOYAD[randi() % ISIMLER_SOYAD.size()]]
 

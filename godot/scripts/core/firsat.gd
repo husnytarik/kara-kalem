@@ -199,25 +199,27 @@ func yap(id: int, adamla: bool = false) -> Dictionary:
 				o.arama = minf(100.0, o.arama + 12.0)
 				return _son("Mal alınırken polis bastı: para ve sandıklar gitti, arama arttı.", "bad")
 			var k := int(round((55 + rng.randi() % 40) * m * pay))
+			o.kal("Süreli fırsat")
 			o.kirli += k + p
 			o.arama = minf(100.0, o.arama + 2.0)
 			return _son("Sandıklar elden çıktı: %s kirli kâr." % o.para(k), "good")
 		"yuk":
 			var k2 := 16 + rng.randi() % 14
-			o.yasal(k2)
+			o.yasal(k2, "Fırsat geliri · " + str(e["tur"]))
 			o.kis_k.degis("yorgun", 14.0)
 			o.kis_k.degis("aclik", 8.0)
 			b["sev"] = clampf(b["sev"] + 1.0, 0, 100)
 			return _son("Yük boşaltıldı: %s temiz. Belin tutuldu." % o.para(k2), "good")
 		"muzayede":
 			if rng.randf() < 0.18:
-				o.yasal(p * 0.5)
+				o.yasal(p * 0.5, "Fırsat geliri · " + str(e["tur"]))
 				return _son("Sandıkların yarısı çürük çıktı: paranın yarısı geri döndü.", "warn")
 			var gel := int(round(p * rng.randf_range(1.6, 2.3)))
-			o.yasal(gel)
+			o.yasal(gel, "Fırsat geliri · " + str(e["tur"]))
 			return _son("Malı ucuza kapatıp sattın: %s temiz." % o.para(gel), "good")
 		"tahsilat":
 			var k3 := int(round((35 + rng.randi() % 40) * m * pay))
+			o.kal("Süreli fırsat")
 			o.kirli += k3
 			b["sev"] = clampf(b["sev"] - 2.0, 0, 100)
 			if not adamla and o.adamlar.is_empty() and rng.randf() < 0.35:
@@ -226,6 +228,7 @@ func yap(id: int, adamla: bool = false) -> Dictionary:
 			return _son("Borçlu cüzdanını boşalttı: %s kirli." % o.para(k3), "good")
 		_:
 			var k4 := int(round(12 * m * pay))
+			o.kal("Süreli fırsat")
 			o.kirli += k4
 			b["sev"] = clampf(b["sev"] + 5.0, 0, 100)
 			o._nufuz(bid, 2.0)

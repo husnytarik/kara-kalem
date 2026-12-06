@@ -407,6 +407,7 @@ func sus() -> void:
 			m = "Sen susunca başkaları konuştu: dosyan kabardı."
 		"baskin":
 			var al: float = oyun.kirli * 0.35
+			oyun.kal("Karar kartı")
 			oyun.kirli -= al
 			_dosya(8.0)
 			oyun.ilgi_k.darbe()
@@ -460,18 +461,22 @@ func _coz(id: String, n: int) -> Dictionary:
 		"yol_sec":
 			match n:
 				0:
+					oyun.kal("Karar kartı")
 					oyun.temiz += 150.0
 					Y.ekle("kanun", 30.0)
 					return _r("Dürüst yolu seçtin. +$150 temiz.", "good")
 				1:
+					oyun.kal("Karar kartı")
 					oyun.kirli += 100.0
 					Y.ekle("golge", 30.0)
 					return _r("Gölgede çalışmayı seçtin. +$100 kirli.", "good")
 				2:
+					oyun.kal("Karar kartı")
 					oyun.kirli += 80.0
 					Y.ekle("korku", 30.0)
 					return _r("Sert yolu seçtin. +$80 kirli.", "good")
 				_:
+					oyun.kal("Karar kartı")
 					oyun.temiz += 100.0
 					Y.ekle("kulis", 30.0)
 					return _r("İlişki yolunu seçtin. +$100 temiz.", "good")
@@ -479,7 +484,7 @@ func _coz(id: String, n: int) -> Dictionary:
 			match n:
 				0:
 					var p: float = 0.8 + 0.15 * Y.etki("kulis")
-					oyun.harcama(80.0 * Y.rusvet_carpan(), "kirli")
+					oyun.harcama(80.0 * Y.rusvet_carpan(), "kirli", "Karar kartı")
 					if _sans(p):
 						oyun.arama = maxf(0.0, oyun.arama - 15.0)
 						Y.ekle("kulis", 8.0)
@@ -525,24 +530,24 @@ func _coz(id: String, n: int) -> Dictionary:
 					B["huzur"] = minf(100.0, B["huzur"] + 3.0)
 					return _r("Belediye gelen dilekçeyi kayda aldı. Mahalle sana güveniyor.", "good")
 				_:
-					oyun.harcama(40.0, "kirli")
+					oyun.harcama(40.0, "kirli", "Karar kartı")
 					Y.ekle("kulis", 6.0)
 					oyun.gerginlik.ekle("oyuncu", _aile, -2.0, "")
 					return _r("%s'la bir aracı üzerinden anlaştın." % _fad(), "good")
 		"ihale":
 			match n:
 				0:
-					oyun.harcama(150.0, "temiz")
+					oyun.harcama(150.0, "temiz", "Karar kartı")
 					if _sans(0.7 + 0.1 * Y.etki("kanun")):
-						oyun.yasal(350.0)
+						oyun.yasal(350.0, "Kart olayı")
 						Y.ekle("kanun", 8.0)
 						return _r("İhaleyi aldın. +$350 temiz.", "good")
 					return _r("İhaleyi başkası aldı. Para kayboldu.", "bad")
 				1:
-					oyun.harcama(120.0 * Y.rusvet_carpan(), "kirli")
+					oyun.harcama(120.0 * Y.rusvet_carpan(), "kirli", "Karar kartı")
 					_dosya(5.0)
 					if _sans(0.85 + 0.1 * Y.etki("kulis")):
-						oyun.yasal(450.0)
+						oyun.yasal(450.0, "Kart olayı")
 						Y.ekle("kulis", 8.0)
 						return _r("İhaleyi aldın. +$450 temiz.", "good")
 					return _r("Zarf alındı ama ihale gitti.", "bad")
@@ -550,6 +555,7 @@ func _coz(id: String, n: int) -> Dictionary:
 					_dosya(8.0)
 					Y.ekle("korku", 8.0)
 					if _sans(0.6 + 0.1 * Y.etki("korku")):
+						oyun.kal("Karar kartı")
 						oyun.kirli += 300.0
 						return _r("Rakipler çekildi. İş senin: +$300 kirli.", "good")
 					return _r("Rakipler seni ihbar etti. Dosya +8.", "bad")
@@ -577,7 +583,7 @@ func _coz(id: String, n: int) -> Dictionary:
 		"muhbir":
 			match n:
 				0:
-					oyun.harcama(60.0 * Y.rusvet_carpan(), "kirli")
+					oyun.harcama(60.0 * Y.rusvet_carpan(), "kirli", "Karar kartı")
 					oyun.arama = maxf(0.0, oyun.arama - 10.0)
 					Y.ekle("kulis", 5.0)
 					return _r("Dosyadaki bir kısım silindi. Dosya −10.", "good")
@@ -605,7 +611,7 @@ func _coz(id: String, n: int) -> Dictionary:
 					B["sev"] = minf(100.0, B["sev"] + 2.0)
 					return _r("Haber olumlu çıktı. Mahalle seni seviyor.", "good")
 				1:
-					oyun.harcama(100.0 * Y.rusvet_carpan(), "kirli")
+					oyun.harcama(100.0 * Y.rusvet_carpan(), "kirli", "Karar kartı")
 					oyun.arama = maxf(0.0, oyun.arama - 8.0)
 					Y.ekle("kulis", 6.0)
 					return _r("Haber çöpe gitti. Dosya −8.", "good")
@@ -620,17 +626,19 @@ func _coz(id: String, n: int) -> Dictionary:
 		"senlik":
 			match n:
 				0:
-					oyun.harcama(float(_m(60.0)), "temiz")
+					oyun.harcama(float(_m(60.0)), "temiz", "Karar kartı")
 					Y.ekle("kanun", 6.0)
 					B["sev"] = minf(100.0, B["sev"] + 5.0)
 					B["huzur"] = minf(100.0, B["huzur"] + 3.0)
 					return _r("Şenlik coşkulu geçti. %s sevdi seni." % _bad(_bolge), "good")
 				1:
+					oyun.kal("Karar kartı")
 					oyun.kirli += float(_m(80.0))
 					Y.ekle("korku", 6.0)
 					B["sev"] = maxf(0.0, B["sev"] - 3.0)
 					return _r("Esnaf \"katkı\" verdi, ama dudak büktü. +$%d kirli." % _m(80.0), "warn")
 				2:
+					oyun.kal("Karar kartı")
 					oyun.kirli += float(_m(50.0))
 					Y.ekle("golge", 4.0)
 					if _sans(0.3 - 0.1 * Y.etki("golge")):
@@ -638,7 +646,7 @@ func _coz(id: String, n: int) -> Dictionary:
 						return _r("Birisi parayı fark etti. Dosya +8.", "bad")
 					return _r("Kimse fark etmedi. +$%d kirli." % _m(50.0), "good")
 				_:
-					oyun.harcama(float(_m(40.0)), "kirli")
+					oyun.harcama(float(_m(40.0)), "kirli", "Karar kartı")
 					Y.ekle("kulis", 6.0)
 					B["sev"] = minf(100.0, B["sev"] + 2.0)
 					return _r("Belediye masrafı üstlendi, sen alkışı aldın.", "good")
@@ -647,16 +655,18 @@ func _coz(id: String, n: int) -> Dictionary:
 				0:
 					Y.ekle("kanun", 6.0)
 					if _sans(0.6):
-						oyun.yasal(25.0)
+						oyun.yasal(25.0, "Kart olayı")
 						return _r("Sahibi minnettar kaldı, bahşiş verdi: +$25 temiz.", "good")
 					return _r("Cüzdanı teslim ettin. Teşekkür bile etmediler.", "info")
 				1:
+					oyun.kal("Karar kartı")
 					oyun.kirli += 40.0
 					Y.ekle("golge", 4.0)
 					return _r("Parayı cebine attın. +$40 kirli.", "warn")
 				_:
 					Y.ekle("korku", 4.0)
 					if _sans(0.55):
+						oyun.kal("Karar kartı")
 						oyun.kirli += 70.0
 						return _r("Sahibi korkup para verdi. +$70 kirli.", "good")
 					_dosya(3.0)
@@ -664,34 +674,34 @@ func _coz(id: String, n: int) -> Dictionary:
 		"koruma":
 			match n:
 				0:
-					oyun.harcama(_m(60), "temiz")
+					oyun.harcama(_m(60), "temiz", "Karar kartı")
 					Y.ekle("kulis", 4.0)
 					return _r("Koruma ücretini ödedin. Bir süre kimse dokunmaz.", "warn")
 				1:
 					if _sans(0.5):
-						oyun.harcama(_m(30), "temiz")
+						oyun.harcama(_m(30), "temiz", "Karar kartı")
 						Y.ekle("kulis", 3.0)
 						return _r("Yarı fiyata anlaştınız.", "good")
-					oyun.harcama(_m(60), "temiz")
+					oyun.harcama(_m(60), "temiz", "Karar kartı")
 					Y.ekle("korku", -2.0)
 					return _r("Pazarlık tutmadı, tam ücreti ödedin.", "bad")
 				2:
 					Y.ekle("korku", 8.0)
 					if _sans(0.5):
 						return _r("Adamlar bir şey demeden çekildi. Ama seni unutmazlar.", "good")
-					oyun.harcama(_m(40), "temiz")
+					oyun.harcama(_m(40), "temiz", "Karar kartı")
 					_dosya(4.0)
 					return _r("Gece vitrin kırıldı, polis de ilgilendi. Dosya +4.", "bad")
 				_:
 					Y.ekle("kanun", 5.0)
 					if _sans(0.55):
 						return _r("Polis mahalleyi kolladı, adamlar bir süre görünmedi.", "good")
-					oyun.harcama(_m(50), "temiz")
+					oyun.harcama(_m(50), "temiz", "Karar kartı")
 					return _r("Polis oyalandı; adamlar intikam aldı, kasadan para gitti.", "bad")
 		"ruhsat":
 			match n:
 				0:
-					oyun.harcama(_m(50), "kirli")
+					oyun.harcama(_m(50), "kirli", "Karar kartı")
 					Y.ekle("kulis", 5.0)
 					_dosya(-3.0)
 					return _r("Çavuş zarfı cebine attı: \"Evrakın tamam.\"", "warn")
@@ -699,7 +709,7 @@ func _coz(id: String, n: int) -> Dictionary:
 					Y.ekle("kanun", 5.0)
 					if _sans(0.5):
 						return _r("Evraklar düzgündü. Çavuş eli boş döndü.", "good")
-					oyun.harcama(_m(40), "temiz")
+					oyun.harcama(_m(40), "temiz", "Karar kartı")
 					return _r("Küçük bir eksik buldu: harç cezası kesti.", "bad")
 				2:
 					Y.ekle("golge", 5.0)
@@ -715,7 +725,7 @@ func _coz(id: String, n: int) -> Dictionary:
 		"rakipesnaf":
 			match n:
 				0:
-					oyun.harcama(_m(40), "temiz")
+					oyun.harcama(_m(40), "temiz", "Karar kartı")
 					Y.ekle("kanun", 3.0)
 					return _r("Fiyat kırdın; müşteri geri geldi, kâr azaldı.", "warn")
 				1:
@@ -730,17 +740,18 @@ func _coz(id: String, n: int) -> Dictionary:
 						B["sev"] = minf(100.0, B["sev"] + 2.0)
 					return _r("Mahalleye durumu anlattın. Esnaf seni tuttu.", "good")
 				_:
-					oyun.harcama(_m(30), "temiz")
+					oyun.harcama(_m(30), "temiz", "Karar kartı")
 					return _r("Birkaç gün müşteri kaybettin.", "bad")
 		"pazarci":
 			match n:
 				0:
-					oyun.yasal(35.0)
+					oyun.yasal(35.0, "Kart olayı")
 					Y.ekle("kanun", 4.0)
 					B["sev"] = minf(100.0, B["sev"] + 2.0)
 					return _r("Birkaç akşam tezgâhı kolladın. +$35 temiz.", "good")
 				1:
 					if _sans(0.55):
+						oyun.kal("Karar kartı")
 						oyun.kirli += 70.0
 						Y.ekle("korku", 4.0)
 						return _r("Pazarcı pazarlıktan sonra fazlasını verdi. +$70 kirli.", "good")
@@ -757,12 +768,14 @@ func _coz(id: String, n: int) -> Dictionary:
 					oyun.gerginlik.ekle("oyuncu", _aile, 6.0, "sevkiyat baskını")
 					Y.ekle("korku", 8.0)
 					if _sans(0.6 + 0.1 * Y.etki("korku")):
+						oyun.kal("Karar kartı")
 						oyun.kirli += float(_m(150.0))
 						return _r("Sevkiyat basıldı: +$%d kirli. %s kızgın." % [_m(150.0), _fad()], "good")
 					oyun.yarala(a, 2)
 					_dosya(6.0)
 					return _r("Sevkiyat korumalıydı. %s yaralandı, dosya kabardı." % a["ad"], "bad")
 				1:
+					oyun.kal("Karar kartı")
 					oyun.kirli += float(_m(80.0))
 					oyun.gerginlik.ekle("oyuncu", _aile, 2.0, "geçiş ücreti")
 					return _r("Geçiş ücreti ödendi: +$%d kirli." % _m(80.0), "good")
@@ -776,7 +789,7 @@ func _coz(id: String, n: int) -> Dictionary:
 			var prim: int = _m(40.0) * maxi(1, oyun.adamlar.size())
 			match n:
 				0:
-					oyun.harcama(float(prim), "kirli")
+					oyun.harcama(float(prim), "kirli", "Karar kartı")
 					Y.ekle("kulis", 2.0)
 					for a in oyun.adamlar:
 						a["sadakat"] = minf(100.0, a.get("sadakat", 60) + 8)
@@ -812,7 +825,7 @@ func _coz(id: String, n: int) -> Dictionary:
 						oyun.polis.sakla()
 					return _r("Mallar saklandı. Baskın boşa gitti.", "good")
 				1:
-					oyun.harcama(100.0 * Y.rusvet_carpan(), "kirli")
+					oyun.harcama(100.0 * Y.rusvet_carpan(), "kirli", "Karar kartı")
 					if _sans(0.65 + 0.1 * Y.etki("kulis")):
 						oyun.arama = maxf(0.0, oyun.arama - 10.0)
 						Y.ekle("kulis", 6.0)
@@ -829,14 +842,14 @@ func _coz(id: String, n: int) -> Dictionary:
 		"secim":
 			match n:
 				0:
-					oyun.harcama(150.0, "temiz")
+					oyun.harcama(150.0, "temiz", "Karar kartı")
 					if _sans(0.6):
 						Y.ekle("kanun", 10.0)
 						y_donem("reform")
 						return _r("Reformcu aday kazandı: reform dalgası başlıyor.", "good")
 					return _r("Aday kaybetti. Para gitti.", "bad")
 				1:
-					oyun.harcama(150.0 * Y.rusvet_carpan(), "kirli")
+					oyun.harcama(150.0 * Y.rusvet_carpan(), "kirli", "Karar kartı")
 					if _sans(0.6 + 0.1 * Y.etki("kulis")):
 						Y.ekle("kulis", 12.0)
 						oyun.arama = maxf(0.0, oyun.arama - 8.0)

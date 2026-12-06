@@ -102,6 +102,7 @@ func _ready() -> void:
 	yy.name = "Yayalar"
 	add_child(yy)
 	yy.kur(harita, oyuncu, oyun, kamera)
+	_yy = yy
 	Yukleme.nefes(0.82)
 	var bs: Node3D = load("res://scripts/core/bina_simge.gd").new()
 	bs.name = "BinaSimge"
@@ -417,7 +418,7 @@ func takip_ver(g: Dictionary) -> void:
 # Binaya yürü; varınca içeri girip paneli aç.
 func bina_git(i: int) -> void:
 	takip_birak()
-	oyuncu.git(harita.yerler[i]["pos"])
+	oyuncu.git(harita.kapi_nokta(i, oyuncu.global_position))
 	_gir_bina = i
 	_mesai_hedef = -1
 
@@ -545,6 +546,8 @@ func hiz_ayarla(v: float) -> void:
 		_hiz = v
 	Engine.time_scale = v
 
+var _yy: Node3D
+
 func _unhandled_input(e: InputEvent) -> void:
 	if arayuz.modal or savas_aktif:
 		return
@@ -558,6 +561,9 @@ func _unhandled_input(e: InputEvent) -> void:
 		var k: Camera3D = kamera.kamera()
 		var o := k.project_ray_origin(e.position)
 		var n := k.project_ray_normal(e.position)
+		if _yy != null and _yy.gazeteci_isinla(o, n):
+			arayuz.gazete_ac()
+			return
 		var ik: int = _bs.ikon_isinla(e.position)   # bina simgesine tıklamak binaya tıklamakla aynı
 		var gt: Dictionary = gruplar.isinla(o, n) if ik < 0 else {}
 		if not gt.is_empty():
@@ -570,7 +576,7 @@ func _unhandled_input(e: InputEvent) -> void:
 			if oyuncu.iceride == i:
 				arayuz.bina_ac(i)
 			else:
-				oyuncu.git(harita.yerler[i]["pos"])   # binaya tıkla: önüne git, varınca içeri gir
+				oyuncu.git(harita.kapi_nokta(i, oyuncu.global_position))   # binaya tıkla: önüne git, varınca içeri gir
 				_gir_bina = i
 		else:
 			_gir_bina = -1
@@ -599,7 +605,7 @@ func _unhandled_input(e: InputEvent) -> void:
 			KEY_3: hiz_ayarla(4.0)
 			KEY_H:
 				if oyun._ev >= 0:
-					oyuncu.git(harita.serbest_nokta(oyun.harita.yerler[oyun._ev]["pos"]))
+					oyuncu.git(harita.kapi_nokta(oyun._ev, oyuncu.global_position))
 					_gir_bina = oyun._ev
 					_mesai_hedef = -1
 			KEY_O:

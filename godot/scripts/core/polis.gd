@@ -13,9 +13,12 @@ const KUR_FIYAT := 400
 const GIZLI_ODA := 500
 const HACIM_MAX := 60
 const STOK_MAX := 300
-const HAM_MALIYET := 4.0
-const SATIS_FIYAT := 10.0
-const TALEP := 50.0
+const HAM_MALIYET := 3.5
+const SATIS_FIYAT := 8.0
+const TALEP := 25.0
+const BODRUM_BOLGE := "southside"
+const PAY_ORAN := 0.15          # bölgeyi elinde tutan aileye giden pay (satışın yüzdesi)
+const BASKIN_OFKE := 35.0       # hakim ailenin öfkesi bunu aşarsa bodrumu basar
 const MEVSIM_TALEP := [1.0, 0.9, 1.05, 1.15]   # ilkbahar, yaz, sonbahar, kış
 const AYLIK_DOLAN := 60
 
@@ -30,7 +33,7 @@ func _init(o: Node) -> void:
 
 static func yeni() -> Dictionary:
 	return {"kurulu": false, "gizli": false, "hacim": 0, "stok": 0.0, "saklanma": 0, "iz": 0.0, "p": 0.0,
-		"baskin": 0, "baskin_ok": 0, "dolan_t": -99999, "aylik": false, "iz_ek": 0.0, "dikkat_ek": 0.0, "satis": 0.0}
+		"baskin": 0, "baskin_ok": 0, "dolan_t": -99999, "aylik": false, "iz_ek": 0.0, "dikkat_ek": 0.0, "satis": 0.0, "pay": 0.0}
 
 func asama_idx() -> int:
 	var a: float = oyun.arama
@@ -89,7 +92,7 @@ func _kontrol(onceki: int) -> void:
 		oyun.kayit("Dosya aşaması: %s. %s" % [ASAMALAR[3 - st][1], msg], "bad")
 	if oyun.arama >= 100.0 and not oyun.nuf_k.dava_dusur():
 		var ceza: float = minf(oyun.temiz + oyun.kirli, 1500.0)
-		oyun.harcama(ceza, "kirli")
+		oyun.harcama(ceza, "kirli", "Bodrum ve polis")
 		oyun.arama = 50.0
 		oyun.kotu["rezil"] = minf(100.0, float(oyun.kotu["rezil"]) + 20.0)
 		oyun.kotu["hapis_say"] = int(oyun.kotu["hapis_say"]) + 1
@@ -113,6 +116,7 @@ func _baskin_coz() -> void:
 		oyun.kayit("BASKIN: Polis bodrumu aradı, hiçbir şey bulamadı. Dosya −30 (Dosya %d)." % int(oyun.arama), "good")
 		return
 	var ceza := minf(500.0, maxf(0.0, oyun.temiz))
+	oyun.kal("Polis cezası")
 	oyun.temiz -= ceza
 	var kayip := int(round(p["stok"]))
 	p["kurulu"] = false
@@ -134,7 +138,7 @@ func gun() -> void:
 	if p["kurulu"] and oyun.t >= p["saklanma"] and oyun.adamlar.size() > 0:
 		uretim = minf(float(p["hacim"]), STOK_MAX - p["stok"])
 		var maliyet := uretim * HAM_MALIYET * maxf(0.3, 1.0 + oyun.aile_k.etki("alkol_maliyet"))
-		if uretim > 0.0 and oyun.harcama(maliyet, "kirli"):
+		if uretim > 0.0 and oyun.harcama(maliyet, "kirli", "Bodrum ve polis"):
 			p["stok"] += uretim
 		elif uretim > 0.0:
 			uretim = 0.0
@@ -149,8 +153,11 @@ func gun() -> void:
 		var talep: float = TALEP * m * (1.0 + 0.1 * sahip)
 		var satilan := minf(p["stok"], talep)
 		p["stok"] -= satilan
+		oyun.kal("Bodrum içki satışı")
 		oyun.kirli += satilan * SATIS_FIYAT
 		p["satis"] += satilan * SATIS_FIYAT
+		_pay_ver(satilan * SATIS_FIYAT)
+	_rakip_baskini()
 	# iz ve kanıt
 	p["iz"] = p["iz"] * (1.0 - IZ_SONUM) + gunluk_iz(uretim) + p["iz_ek"]
 	p["iz_ek"] = 0.0
@@ -170,10 +177,40 @@ func gun() -> void:
 	if p["baskin"] != 0 and oyun.t >= p["baskin"]:
 		_baskin_coz()
 
+# Bodrumun bulunduğu mahalleyi elinde tutan aile satıştan pay ister; ödenmezse öfkelenir.
+func _pay_ver(gelir: float) -> void:
+	var hk: String = oyun.hakim_of(BODRUM_BOLGE)
+	if hk == "" or hk == "oyuncu" or not oyun.FAK.has(hk):
+		return
+	var pay: float = gelir * PAY_ORAN
+	if oyun.harcama(pay, "kirli", "Bodrum ve polis"):
+		oyun.rakip_k.fk(hk)["kasa"] += pay
+		oyun.pol["pay"] = oyun.pol.get("pay", 0.0) + pay
+	else:
+		oyun.ofke[hk] = minf(100.0, oyun.ofke[hk] + 2.0)
+
+# Mahalleyi tutan aile sana kızgınsa bodrumu kendisi basar: stok gider, üretim birkaç gün durur.
+func _rakip_baskini() -> void:
+	var p: Dictionary = oyun.pol
+	if not p["kurulu"] or oyun.t < p["saklanma"]:
+		return
+	var hk: String = oyun.hakim_of(BODRUM_BOLGE)
+	if hk == "" or hk == "oyuncu" or not oyun.FAK.has(hk):
+		return
+	var o_: float = oyun.ofke[hk]
+	if o_ < BASKIN_OFKE or rng.randf() >= 0.02 + (o_ - BASKIN_OFKE) / 800.0:
+		return
+	var kayip := int(round(p["stok"]))
+	p["stok"] = 0.0
+	p["saklanma"] = oyun.t + 2 * oyun.DAY
+	oyun.ofke[hk] = maxf(0.0, o_ - 10.0)
+	oyun.kis_k.stres_ekle(10.0)
+	oyun.kayit("%s adamları bodrumu bastı: %d şişe devrildi, kazanlar 2 gün susacak. \"Payımızı vermeden kimse içki satmaz.\"" % [oyun.FAK[hk]["ad"], kayip], "bad")
+
 func ay() -> void:
 	var p: Dictionary = oyun.pol
 	if p["aylik"]:
-		if oyun.harcama(float(AYLIK_DOLAN), "kirli"):
+		if oyun.harcama(float(AYLIK_DOLAN), "kirli", "Bodrum ve polis"):
 			oyun.kayit("POLİS: Dolan'ın aylığı %s ödendi." % oyun.para(AYLIK_DOLAN), "info")
 		else:
 			p["aylik"] = false
@@ -186,7 +223,7 @@ func kur() -> Dictionary:
 		return oyun.hata("Zaten kurulu.")
 	if oyun.adamlar.is_empty():
 		return oyun.hata("Önce bu işi yürütecek bir adam tut (ekip).")
-	if not oyun.harcama(float(KUR_FIYAT), "kirli"):
+	if not oyun.harcama(float(KUR_FIYAT), "kirli", "Bodrum ve polis"):
 		return oyun.hata("Para yetmiyor (%s)." % oyun.para(KUR_FIYAT))
 	p["kurulu"] = true
 	oyun.kayit("Bodruma imalathane kuruldu (%s). Üretim için hacim ayarla." % oyun.para(KUR_FIYAT), "good")
@@ -196,7 +233,7 @@ func gizli_oda() -> Dictionary:
 	var p: Dictionary = oyun.pol
 	if not p["kurulu"] or p["gizli"]:
 		return oyun.hata("Yapılamaz.")
-	if not oyun.harcama(float(GIZLI_ODA), "kirli"):
+	if not oyun.harcama(float(GIZLI_ODA), "kirli", "Bodrum ve polis"):
 		return oyun.hata("Para yetmiyor (%s)." % oyun.para(GIZLI_ODA))
 	p["gizli"] = true
 	oyun.kayit("Bodruma çift duvar örüldü: aynı üretim yarı yarıya iz bırakır.", "good")
@@ -234,7 +271,7 @@ func rusvet(miktar: float) -> Dictionary:
 	var e := rusvet_tahmin(m)
 	p["dolan_t"] = oyun.t
 	if rng.randf() < e["p"]:
-		oyun.harcama(m, "kirli")
+		oyun.harcama(m, "kirli", "Bodrum ve polis")
 		oyun.arama = maxf(0.0, oyun.arama - e["etki"])
 		oyun.kayit("Dolan zarfı aldı. Dosyadan birkaç evrak \"kayboldu\": Dosya −%d (kabul ihtimali %%%d idi)." % [int(e["etki"]), int(round(e["p"] * 100.0))], "good")
 	else:

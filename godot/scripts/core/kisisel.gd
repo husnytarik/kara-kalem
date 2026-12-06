@@ -462,7 +462,7 @@ func yap(id: String) -> Dictionary:
 	if oyun.temiz + oyun.kirli < ucret:
 		return oyun.hata("Para yetmiyor ($%d)." % int(ucret))
 	if ucret > 0.0:
-		oyun.harcama(ucret, "kirli")
+		oyun.harcama(ucret, "kirli", "Kişisel harcama")
 	if id == "ilac":
 		if hasta_mi():
 			var ie: float = float(HASTALIK.get(oyun.kis.get("hasta_id", "grip"), HASTALIK["grip"])["ilac"])
@@ -499,6 +499,7 @@ func yap(id: String) -> Dictionary:
 			if oyun.t >= float(oyun.kis.get("cevre_t", 0)) and oyun.rng.randf() < 0.25 + 0.3 * oz("cevre"):
 				oyun.kis["cevre_t"] = oyun.t + 1440
 				var pr: int = 10 + oyun.rng.randi() % 20
+				oyun.kal("Kişisel iş geliri")
 				oyun.temiz += pr
 				oyun.kayit("Sohbette tanıştığın biri küçük bir iş çevirdi: $%d temiz." % pr, "good")
 			else:

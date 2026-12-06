@@ -243,6 +243,16 @@ func _kur_kur() -> void:
 	satir.add_child(_ad_giris)
 	var zar := dugme(satir, "Rastgele", _zar, 16)
 	zar.custom_minimum_size = Vector2(110, 34)
+	etiket(sol, "Ailenin adı (boş bırakırsan soyadından türer)", 18, ALTIN)
+	var aile_giris := LineEdit.new()
+	aile_giris.custom_minimum_size = Vector2(320, 34)
+	aile_giris.max_length = 28
+	aile_giris.placeholder_text = "ör. Romano Ailesi"
+	aile_giris.add_theme_font_size_override("font_size", Tema.boyut(20))
+	aile_giris.text_changed.connect(func(m: String):
+		_p["aile_ad"] = m
+		_guncelle())
+	sol.add_child(aile_giris)
 	var yas_satir := HBoxContainer.new()
 	yas_satir.add_theme_constant_override("separation", 12)
 	sol.add_child(yas_satir)
@@ -326,6 +336,7 @@ func _guncelle() -> void:
 	var ad: String = p["ad"].strip_edges()
 	etiket(_ozet_kutu, ad if ad != "" else "(adsız)", 26, ALTIN)
 	etiket(_ozet_kutu, "%d yaşında · havaalanından gelen" % p["yas"], 16, SOLUK)
+	etiket(_ozet_kutu, Profil.aile_adi(p), 16, ALTIN)
 	etiket(_ozet_kutu, "", 6)
 	var s: Dictionary = o["stat"]
 	for st in [["guc", "Güç"], ["nisan", "Nişan"], ["zeka", "Zekâ"], ["karizma", "Karizma"]]:
