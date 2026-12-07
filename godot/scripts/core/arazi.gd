@@ -107,6 +107,7 @@ func _kur() -> void:
 	mesh.surface_set_material(0, mat)
 	_mi = MeshInstance3D.new()
 	_mi.mesh = mesh
+	_mi.add_to_group("zemin")
 	add_child(_mi)
 	if not Engine.is_editor_hint():
 		_govde = StaticBody3D.new()

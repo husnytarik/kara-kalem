@@ -18,6 +18,8 @@ func _process(_d: float) -> void:
 func _draw() -> void:
 	if oyun == null or sokak == null or oyun.harita == null or sokak.oyuncu.iceride >= 0:
 		return
+	if sokak.arayuz.modal:   # pencere ya da sinematik açıkken üstüne binmesin
+		return
 	if oyun._ev >= 0:
 		var ev_renk := Color("e0b24a")
 		var ev_yazi := "Ev · %d m" % int(_uzaklik(oyun._ev))

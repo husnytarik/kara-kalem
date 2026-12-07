@@ -9,6 +9,7 @@ const KALDIRIM := Olcu.KALDIRIM
 const MENZIL := 110.0
 const HUCRE := 8.0
 const Cubuk := preload("res://scripts/core/cubuk.gd")
+const Stil := preload("res://scripts/core/mahalle_stil.gd")
 const ADLAR := ["Tom", "Frank", "Sal", "Jim", "Carl", "Ben", "Joe", "Sam", "Max", "Leo", "Nick", "Paul", "Ray", "Walt", "Mary", "Rose", "Ida", "Nell", "Grace", "Ruth", "Pearl", "Edna", "Lena", "Dora", "Vera"]
 const SOYADLAR := ["Moran", "Rossi", "Cohen", "Walsh", "Novak", "Keller", "Ortiz", "Byrne", "Hayes", "Lund", "Berg", "Pike", "Costa", "Doyle", "Fink", "Grady", "Ivanov", "Marsh", "Quinn", "Stone"]
 var _hov_etiket: Label3D
@@ -99,6 +100,11 @@ func _yerlestir(a: Dictionary) -> bool:
 		var uz: float = Vector2(p.x - c.x, p.y - c.z).length()
 		if uz < 25.0 or uz > MENZIL:
 			continue
+		var bid: String = harita.bolge_at(Vector3(p.x, 0, p.y))
+		var st: Dictionary = Stil.al(bid)
+		if not a["araba"] and deneme < 20 and randf() > float(st["kalabalik"]):
+			continue
+		_giydir(a, bid, st)
 		a["yol"] = q.x
 		a["s"] = float(q.y)
 		a["yon"] = 1 if randf() < 0.5 else -1
@@ -181,6 +187,16 @@ func _process(delta: float) -> void:
 		kis_a = 0.6
 	elif saat >= 17.0:
 		kis_y = 0.8
+	var hv: Dictionary = oyun.hava()
+	var yagmur: bool = hv["tur"] == "yagmur" and float(hv["yog"]) > 0.15
+	var karli: bool = hv["tur"] == "kar" and float(hv["yog"]) > 0.15
+	var hava_hiz := 1.0
+	if yagmur:
+		kis_y *= 0.6
+		hava_hiz = 1.3
+	elif karli:
+		kis_y *= 0.65
+		hava_hiz = 0.75
 	var gizle: bool = uz > 260.0
 	_far_mat.emission_energy_multiplier = 3.0 if (saat < 6.5 or saat > 18.5) else 0.0
 	var c: Vector3 = oyuncu.global_position
@@ -217,6 +233,8 @@ func _process(delta: float) -> void:
 			continue
 		var hiz: float = a["hiz"]
 		if araba:
+			if karli or yagmur:
+				hiz *= 0.8
 			# önündeki daha düşük numaralı arabaya çarpma
 			var yaw: float = a["yaw"]
 			var ileri := Vector3(sin(yaw), 0, cos(yaw))
@@ -233,6 +251,8 @@ func _process(delta: float) -> void:
 				hiz = 0.0
 		else:
 			# yaya: kendi ekseni yeşil değilse karşıdan karşıya geçmek için bekler
+			hiz *= hava_hiz
+			_semsiye(a, yagmur)
 			var k1: Dictionary = _konum(a)
 			var ik2: Dictionary = trafik.one_bak(Vector2(k1["x"], k1["z"]), k1["t"], 8.0)
 			if not ik2.is_empty() and int(ik2["durum"]) == 2:
@@ -265,6 +285,98 @@ func _process(delta: float) -> void:
 			a["faz"] += delta * 9.0
 			n.get_child(0).position.y = absf(sin(a["faz"])) * 0.07
 		n.visible = true
+
+# ---------- mahalleye göre görünüm ----------
+var _mat_onbellek := {}
+
+func _boya(renk: String) -> StandardMaterial3D:
+	if not _mat_onbellek.has(renk):
+		var m := StandardMaterial3D.new()
+		m.albedo_color = Color(renk)
+		m.roughness = 0.85
+		_mat_onbellek[renk] = m
+	return _mat_onbellek[renk]
+
+func _parca(ebeveyn: Node3D, ust: float, alt: float, boy: float, y: float) -> MeshInstance3D:
+	var c := CylinderMesh.new()
+	c.top_radius = ust
+	c.bottom_radius = alt
+	c.height = boy
+	c.radial_segments = 10
+	c.rings = 0
+	var mi := MeshInstance3D.new()
+	mi.mesh = c
+	mi.position.y = y
+	ebeveyn.add_child(mi)
+	return mi
+
+func _giydir(a: Dictionary, bid: String, st: Dictionary) -> void:
+	a["bolge"] = bid
+	var n: Node3D = a["n"]
+	var adlar: Array = st["ad"] if not (st["ad"] as Array).is_empty() else ADLAR
+	var soylar: Array = st["soy"] if not (st["soy"] as Array).is_empty() else SOYADLAR
+	a["ad"] = "%s %s" % [adlar[randi() % adlar.size()], soylar[randi() % soylar.size()]]
+	if a["araba"]:
+		var tip: String = st["arac"][randi() % st["arac"].size()]
+		var renk: String = st["arac_renk"][randi() % st["arac_renk"].size()]
+		var model: String = tip
+		if tip == "taksi":
+			model = "sedan"
+			renk = "c9a227"
+		elif tip == "polis":
+			model = "sedan"
+			renk = "0e1424"
+		for c in n.get_children():
+			n.remove_child(c)
+			c.queue_free()
+		var govde: MeshInstance3D = Araba.araba(model, Color(renk), _far_mat)
+		n.add_child(govde)
+		if tip == "taksi" or tip == "polis":
+			var kt := BoxMesh.new()
+			kt.size = Vector3(0.7, 0.22, 0.3)
+			kt.material = _boya("f2ead0" if tip == "taksi" else "b3202a")
+			var tabela := MeshInstance3D.new()
+			tabela.mesh = kt
+			tabela.position = Vector3(0, 2.15, -0.5)
+			govde.add_child(tabela)
+			a["ad"] = ("Taksi · " if tip == "taksi" else "Polis · ") + String(a["ad"])
+		return
+	var tut: Node3D = n.get_child(0)
+	var govde_mi: MeshInstance3D = tut.get_child(0)
+	govde_mi.material_override = _boya(st["giysi"][randi() % st["giysi"].size()])
+	if not a.has("sapka"):
+		var s := Node3D.new()
+		tut.add_child(s)
+		_parca(s, 0.24, 0.24, 0.04, 1.70)   # siper
+		_parca(s, 0.14, 0.16, 0.16, 1.80)   # tepe
+		a["sapka"] = s
+	var sp: Node3D = a["sapka"]
+	sp.visible = randf() < float(st["sapka_oran"])
+	var tur: String = st["sapka"]
+	var siper: MeshInstance3D = sp.get_child(0)
+	var tepe: MeshInstance3D = sp.get_child(1)
+	siper.scale = Vector3.ONE * (0.82 if tur == "kasket" else 1.15)
+	tepe.scale = Vector3(1.0, 2.2 if tur == "silindir" else (0.6 if tur == "kasket" else 1.0), 1.0)
+	tepe.position.y = 1.88 if tur == "silindir" else (1.75 if tur == "kasket" else 1.80)
+	var sr: String = "141416" if tur == "silindir" else ["2a241e", "3a3128", "1c1c20", "4a3a2a"][randi() % 4]
+	siper.material_override = _boya(sr)
+	tepe.material_override = _boya(sr)
+
+# Yağmurda yayaların çoğu şemsiye açar.
+func _semsiye(a: Dictionary, yagmur: bool) -> void:
+	var ac: bool = yagmur and int(a["id"]) % 3 != 0
+	if not a.has("semsiye"):
+		if not ac:
+			return
+		var s := Node3D.new()
+		(a["n"] as Node3D).get_child(0).add_child(s)
+		var kubbe := _parca(s, 0.02, 0.55, 0.2, 2.12)
+		kubbe.material_override = _boya(["17171b", "17171b", "4a1c22", "1f2f45"][int(a["id"]) % 4])
+		var sap := _parca(s, 0.015, 0.015, 0.8, 1.7)
+		sap.position.x = 0.14
+		sap.material_override = _boya("3a3128")
+		a["semsiye"] = s
+	(a["semsiye"] as Node3D).visible = ac
 
 # ---------- fare üstünde isim (küçük, sadece bilgi) ----------
 func _etiket_hazirla() -> void:
@@ -339,7 +451,7 @@ var _kb_sure := 0.0
 var _kb_bekle := 6.0
 var _kb_ajan: Dictionary = {}
 
-func _soylenti() -> String:
+func _soylenti(yer: String = "") -> String:
 	var l: Array = ["Bu soğukta iş yok, para yok...", "Duydun mu? Yine bir ev soyulmuş.", "Gazeteyi okudun mu bugün?", "Kira yine arttı, bu böyle gitmez.", "Şu yeni gelen kim ola ki?"]
 	var hv: Dictionary = oyun.hava()
 	if hv["tur"] == "yagmur":
@@ -360,6 +472,9 @@ func _soylenti() -> String:
 			l.append_array(["Buraların sahibi %s, bilirsin." % oyun.hakim_ad(h), "%s'a haraç vermeden dükkân açılmaz." % oyun.hakim_ad(h)])
 		else:
 			l.append("Buranın başında kimse yok, kafa kafaya gidiyoruz.")
+	var yerli: Array = Stil.al(yer)["laf"]
+	if not yerli.is_empty() and randf() < 0.5:
+		l = yerli
 	return l[randi() % l.size()]
 
 func _konusma(delta: float) -> void:
@@ -405,7 +520,7 @@ func _konusma(delta: float) -> void:
 	if en.is_empty():
 		return
 	_kb_ajan = en
-	_kb.text = _soylenti()
+	_kb.text = _soylenti(en.get("bolge", ""))
 	_kb.visible = true
 	_kb_sure = 5.0
 

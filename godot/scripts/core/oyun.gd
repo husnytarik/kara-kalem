@@ -599,6 +599,16 @@ func _kal_yaz(dt: float, dk: float) -> void:
 		var a: Array = h.get(et, [0.0, 0.0])
 		a[z[1]] += absf(v)
 		h[et] = a
+	if not kasa_def.has("ozet"):
+		kasa_def["ozet"] = {"g": {}, "c": {}, "bas": t}
+	for z in [[dt, 0], [dk, 1]]:
+		var ov: float = z[0]
+		if absf(ov) < 0.005:
+			continue
+		var oh: Dictionary = kasa_def["ozet"]["g" if ov > 0.0 else "c"]
+		var oa: Array = oh.get(et, [0.0, 0.0])
+		oa[z[1]] += absf(ov)
+		oh[et] = oa
 	var S: Array = kasa_def["son"]
 	if not S.is_empty() and int(S[S.size() - 1][0]) == int(t) and S[S.size() - 1][1] == et:
 		S[S.size() - 1][2] += dt
@@ -607,6 +617,10 @@ func _kal_yaz(dt: float, dk: float) -> void:
 		S.append([int(t), et, dt, dk])
 		if S.size() > 150:
 			S.pop_front()
+
+# Gün özeti gösterildi: birikim sıfırlanır.
+func ozet_sifirla() -> void:
+	kasa_def["ozet"] = {"g": {}, "c": {}, "bas": t}
 
 # Aile başı öldü: mirasçı varsa sorulur, yoksa hayat biter.
 func ol(neden: String) -> void:
@@ -678,7 +692,12 @@ func hava() -> Dictionary:
 	if tur == "yagmur" or tur == "kar":
 		yog = clampf(1.0 - absf(saat - (bas + 4.0)) / 5.0, 0.0, 1.0) if _hash(float(blok) + 2.2) > 0.0 else 0.0
 		yog = clampf(yog * 1.6, 0.0, 1.0)
-	return {"tur": tur, "orttu": orttu, "yog": yog}
+	# ilkbahar ve sonbahar sabahlarında sis
+	if (ms == 0 or ms == 2) and (tur == "acik" or tur == "bulutlu") and _hash(float(blok) + 7.7) < 0.4 and saat > 4.0 and saat < 11.0:
+		tur = "sis"
+		orttu = 0.7
+		yog = clampf(1.0 - absf(saat - 7.0) / 4.0, 0.0, 1.0)
+	return {"tur": tur, "orttu": orttu, "yog": yog, "firtina": tur == "yagmur" and _hash(float(blok) + 3.3) < 0.35}
 
 # ---------- mahalle okuma ----------
 func hakim_of(id: String) -> String:
@@ -926,6 +945,8 @@ func kontrol(i: int) -> String:
 		return "sahip"
 	if r["haracli"]:
 		return "haraci"
+	if r.has("bagimsiz"):
+		return "bagimsiz"   # mahalle kimin olursa olsun kimseye haraç ödemez
 	return hakim_of(harita.yerler[i]["bolge"])
 
 func tur_ad(i: int) -> String:
@@ -949,7 +970,7 @@ func ilan_fiyat(i: int) -> int:
 
 # Mahalle özeti (hover bilgisi): kimin kaç işyeri var.
 func bolge_ozet(id: String) -> Dictionary:
-	var d := {"toplam": 0, "sen": 0, "haraci": 0, "esnaf": 0, "konut": 0, "ilan": 0, "diger": {}, "sahipsiz": 0}
+	var d := {"toplam": 0, "sen": 0, "haraci": 0, "esnaf": 0, "konut": 0, "ilan": 0, "diger": {}, "sahipsiz": 0, "bagimsiz": 0}
 	for i in isy:
 		if harita.yerler[i]["bolge"] != id:
 			continue
@@ -967,6 +988,8 @@ func bolge_ozet(id: String) -> Dictionary:
 			d["sen"] += 1
 		elif k == "haraci":
 			d["haraci"] += 1
+		elif k == "bagimsiz":
+			d["bagimsiz"] += 1
 		elif k != "" and FAK.has(k):
 			d["diger"][k] = int(d["diger"].get(k, 0)) + 1
 		else:
@@ -1218,6 +1241,7 @@ func satin_al(i: int) -> Dictionary:
 	r["bos"] = false
 	r["haracli"] = false
 	r["birikim"] = 0.0
+	r.erase("bagimsiz")   # eski sahip devretti
 	isl.baslat(i)
 	_nufuz(y["bolge"], 4.0)
 	kayit("%s'ı satın aldın (%s). Haftalık meşru gelir akacak." % [y["ad"], para(f)], "good")

@@ -635,7 +635,7 @@ func _kopya(h: Dictionary) -> Dictionary:
 
 func hava_yazi() -> String:
 	var h: Dictionary = oyun.hava()
-	var t: String = {"acik": "Açık ve güneşli", "bulutlu": "Bulutlu", "yagmur": "Yağmurlu", "kar": "Karlı"}.get(h["tur"], "Değişken")
+	var t: String = {"acik": "Açık ve güneşli", "bulutlu": "Bulutlu", "yagmur": "Yağmurlu", "kar": "Karlı", "sis": "Sisli"}.get(h["tur"], "Değişken")
 	return "%s · %s" % [t, oyun.mevsim()]
 
 func _meydan_satirlari() -> Array:

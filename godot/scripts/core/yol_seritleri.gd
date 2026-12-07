@@ -67,6 +67,7 @@ func _mesh_ekle(st: SurfaceTool, renk: Color, kabalik: float) -> void:
 	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	m.surface_set_material(0, mat)
 	var mi := MeshInstance3D.new()
+	mi.add_to_group("zemin")
 	mi.mesh = m
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)

@@ -42,10 +42,18 @@ func _ready() -> void:
 	add_child(_kam)
 	_son = Time.get_ticks_usec()
 
+var sinema: Dictionary = {}   # doluysa kamera sinematiğe aittir (ui/sinema.gd)
+
+func sinema_bitti(yaw: float) -> void:
+	rotation.y = yaw
+	_poz_hazir = false
+
 func kamera() -> Camera3D:
 	return _kam
 
 func _unhandled_input(e: InputEvent) -> void:
+	if not sinema.is_empty():
+		return
 	if harita_modu and e is InputEventMouseMotion and (e.button_mask & MOUSE_BUTTON_MASK_RIGHT):
 		return   # açı değişmesin
 	if e is InputEventMouseMotion and (e.button_mask & MOUSE_BUTTON_MASK_RIGHT):
@@ -64,6 +72,12 @@ func _process(_d: float) -> void:
 	var simdi := Time.get_ticks_usec()
 	var dt := float(simdi - _son) / 1000000.0   # gerçek süre: oyun duraklasa da kamera çalışır
 	_son = simdi
+	if not sinema.is_empty():
+		global_position = sinema["poz"]
+		rotation.y = sinema["yaw"]
+		_kam.position = Vector3(0, 0, sinema["mesafe"]).rotated(Vector3.RIGHT, sinema["pitch"])
+		_kam.rotation.x = sinema["pitch"]
+		return
 	if harita_modu:
 		_pitch = lerpf(_pitch, HARITA_PITCH, 1.0 - exp(-4.0 * dt))
 		_geri = true
@@ -73,11 +87,12 @@ func _process(_d: float) -> void:
 			_pitch = _onc_pitch
 			_geri = false
 	var g := Vector3.ZERO
+	var yaziyor := get_viewport().gui_get_focus_owner() is LineEdit
 	if Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_UP): g.z -= 1
 	if Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_DOWN): g.z += 1
 	if Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT): g.x -= 1
 	if Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT): g.x += 1
-	if g != Vector3.ZERO:
+	if g != Vector3.ZERO and not yaziyor:
 		if not _serbest:
 			_serbest = true
 			_sabit = _poz if _poz_hazir else (hedef.global_position if hedef else Vector3.ZERO)

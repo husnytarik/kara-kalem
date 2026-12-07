@@ -1144,6 +1144,8 @@ func _bina_paneli() -> void:
 	elif k == "haraci":
 		kontrol_yazi = "Haracını sen alıyorsun"
 		kontrol_renk = RENK["good"]
+	elif k == "bagimsiz":
+		kontrol_yazi = "Bağımsız: kimseye haraç ödemiyor"
 	elif k != "":
 		kontrol_yazi = "%s koruma parası alıyor" % oyun.hakim_ad(k)
 		kontrol_renk = RENK["warn"]
@@ -1178,9 +1180,11 @@ func _bina_paneli() -> void:
 	var secili: int = _adam_idler[clampi(_adam_secim, 0, _adam_idler.size() - 1)]
 	var yakin := true   # içerideyiz
 	var bag: Dictionary = r.get("bagimsiz", {})
-	if not bag.is_empty():
+	if not bag.is_empty() and not r["sahip"]:
 		_bolum(_ic, "Bağımsız sahip")
-		_lbl(_ic, "%s: %s. Haraç vermez; zorlarsan adamların dayak yer." % [bag["ad"], bag["neden"]], 14, RENK["warn"])
+		_lbl(_ic, "%s: %s." % [bag["ad"], bag["neden"]], 14, RENK["warn"])
+		if not bag.get("dost", false):
+			_lbl(_ic, "Zorla haraç bağlamayı deneyebilirsin ama şans düşük (en çok %20); tutmazsa adamın dayak yer.", 14, RENK["soluk"])
 		if bag.get("dost", false):
 			_lbl(_ic, "Seninle dost.", 14, RENK["good"])
 		else:
@@ -2022,6 +2026,64 @@ func kumar_kapandi() -> void:
 
 var _gazete: Control
 
+var _ozet_p: Control
+
+# Hile kutusu (Enter): "asgari 1000" yazınca o kadar temiz para gelir. Esc kapatır.
+func hile_ac() -> void:
+	if modal:
+		return
+	modal = true
+	sokak.modal_duraklat(true)
+	var kutu := LineEdit.new()
+	kutu.theme = load("res://scripts/ui/tema.gd").tema()
+	kutu.placeholder_text = "Hile kodu"
+	kutu.custom_minimum_size = Vector2(360, 40)
+	kutu.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	kutu.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	kutu.grow_vertical = Control.GROW_DIRECTION_BOTH
+	add_child(kutu)
+	kutu.grab_focus()
+	var kapat := func():
+		kutu.queue_free()
+		modal = false
+		sokak.modal_duraklat(false)
+		_yenile(true)
+	kutu.text_submitted.connect(func(metin: String):
+		_hile_uygula(metin)
+		kapat.call())
+	kutu.gui_input.connect(func(e: InputEvent):
+		if e is InputEventKey and e.pressed and e.keycode == KEY_ESCAPE:
+			kutu.accept_event()
+			kapat.call())
+
+func _hile_uygula(metin: String) -> void:
+	var p := metin.strip_edges().to_lower().split(" ", false)
+	if p.size() != 2 or p[0] != "asgari" or not p[1].is_valid_int() or int(p[1]) <= 0:
+		return
+	var n := int(p[1])
+	oyun.kal("Hile")
+	oyun.temiz += n
+	oyun.kayit("Hile: kasaya %s girdi." % oyun.para(n), "good")
+	oyun.degisti.emit()
+
+func ozet_ac() -> void:
+	if modal:
+		return
+	modal = true
+	sokak.modal_duraklat(true)
+	_ozet_p = load("res://scripts/ui/gun_ozeti.gd").new()
+	add_child(_ozet_p)
+	_ozet_p.kur(oyun, self)
+
+func ozet_kapandi() -> void:
+	oyun.kasa_def["ozet_gun"] = oyun.t / oyun.DAY
+	oyun.ozet_sifirla()
+	_ozet_p.queue_free()
+	_ozet_p = null
+	modal = false
+	sokak.modal_duraklat(false)
+	_yenile(true)
+
 func gazete_ac() -> void:
 	if modal:
 		return
@@ -2691,6 +2753,7 @@ func _kasa_paneli() -> void:
 	for et in C:
 		ct += C[et][0]
 		ck += C[et][1]
+	_btn(_ic, "Günün özetini aç", ozet_ac)
 	var ozet := _kutu(_ic, "Özet")
 	_satir(ozet, "Gelir", "%s temiz · %s kirli" % [oyun.para(gt), oyun.para(gk)], RENK["good"])
 	_satir(ozet, "Gider", "%s temiz · %s kirli" % [oyun.para(ct), oyun.para(ck)], RENK["bad"])

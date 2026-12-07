@@ -159,10 +159,14 @@ func _ready() -> void:
 	Yukleme.nefes()
 	Engine.time_scale = _hiz
 	var PR := load("res://scripts/core/profil.gd")
+	_yeni_oyun = not PR.yukle_basta and OS.get_cmdline_user_args().is_empty()
 	if PR.yukle_basta:
 		PR.yukle_basta = false
 		yukle(PR.yukle_slot)
 		PR.yukle_slot = ""
+	_hava_efekt = load("res://scripts/core/hava_efekt.gd").new()
+	add_child(_hava_efekt)
+	_hava_efekt.kur(oyun)
 	Yukleme.bitti()
 	for a in OS.get_cmdline_user_args():   # doğrulama: --hedef=x,z  --bina=ad  --hizli
 		if a.begins_with("--hedef="):
@@ -185,10 +189,18 @@ func _ready() -> void:
 			oyuncu.global_position = Vector3(float(q[0]), harita.yuk(float(q[0]), float(q[1])), float(q[1]))
 		elif a.begins_with("--saat="):
 			oyun.t = float(a.substr(7)) * 60.0
+		elif a == "--sinema":
+			giris_sahnesi.call_deferred()
+		elif a == "--ozet":
+			arayuz.ozet_ac.call_deferred()
 		elif a.begins_with("--hava="):
 			oyun.hava_zorla = a.substr(7)
 			_orttu_g = 0.9
 			_yog_g = 1.0
+			_hava_efekt.kar = 0.8 if oyun.hava_zorla == "kar" else 0.0
+			_hava_efekt.islak = 0.8 if oyun.hava_zorla == "yagmur" else 0.0
+		elif a.begins_with("--bolge="):   # doğrulama: mahalle merkezine koy
+			oyuncu.global_position = harita.merkez(a.substr(8))
 		elif a.begins_with("--mesafe="):
 			kamera.mesafe = float(a.substr(9))
 		elif a == "--sissiz":
@@ -614,6 +626,7 @@ func _unhandled_input(e: InputEvent) -> void:
 				var r: Dictionary = ise_git()
 				if not r["ok"]:
 					oyun.kayit(r["msg"], "info")
+			KEY_ENTER, KEY_KP_ENTER: arayuz.hile_ac()
 			KEY_B: arayuz._bolge_dugmesi()
 			KEY_T: arayuz.adamlar_ac()
 			KEY_F: arayuz.defter_ac()
@@ -697,6 +710,8 @@ func _bolge_ipucu_yaz(id: String) -> String:
 		p.append("Haraç %d" % oz["haraci"])
 	for f in oz["diger"]:
 		p.append("%s %d" % [oyun.FAK[f]["ad"], oz["diger"][f]])
+	if oz["bagimsiz"] > 0:
+		p.append("Bağımsız %d" % oz["bagimsiz"])
 	if oz["sahipsiz"] > 0:
 		p.append("Sahipsiz %d" % oz["sahipsiz"])
 	s += " · ".join(p) + "\n"
@@ -740,8 +755,58 @@ const UYKU_HIZ := 24.0
 var _uyku_acik := false
 var _bina_dur := false   # binadayken oyun duraklatılır (mesai sürerken hariç)
 
+const Sinema := preload("res://scripts/ui/sinema.gd")
+var _yeni_oyun := false        # menüden yeni oyun: giriş sahnesi oynar
+var _sahip := {}               # mahalle id -> senin mi (ele geçirme sahnesi için)
+var _olay_say := 0.0
+
+# Giriş sahnesi, mahalle ele geçirme sahnesi ve sabah gün özeti. Başka pencere açıkken bekler.
+func _sahne_kontrol(delta: float) -> void:
+	_olay_say -= delta
+	if _olay_say > 0.0 or arayuz.modal or savas_aktif or Yukleme.aktif != null or not oyun.son.is_empty():
+		return
+	_olay_say = 0.5
+	if _yeni_oyun:
+		_yeni_oyun = false
+		giris_sahnesi()
+		return
+	for id in oyun.bolge:
+		var benim: bool = oyun.hakim_of(id) == "oyuncu"
+		var yeni: bool = benim and _sahip.has(id) and not _sahip[id]
+		_sahip[id] = benim
+		if yeni:
+			mahalle_sahnesi(id)
+			return
+	var g: int = oyun.t / oyun.DAY
+	if not oyun.kasa_def.has("ozet_gun"):
+		oyun.kasa_def["ozet_gun"] = g
+	if g > int(oyun.kasa_def["ozet_gun"]) and (oyun.t % oyun.DAY) >= 7 * 60 and oyun.uyku_hedef < 0 and oyun.vardiya.is_empty():
+		if oyun.kasa_def.get("ozet_kapali", false) or not OS.get_cmdline_user_args().is_empty():
+			oyun.kasa_def["ozet_gun"] = g
+			oyun.ozet_sifirla()
+		else:
+			arayuz.ozet_ac()
+
+func giris_sahnesi() -> void:
+	var bas: Vector3 = oyuncu.global_position
+	var ev: Vector3 = harita.yerler[oyun._ev]["pos"] if oyun._ev >= 0 else bas
+	Sinema.oynat(self, [
+		{"poz": harita.merkez("downtown"), "mesafe": 230.0, "yaw": 0.6, "pitch": -0.55, "sure": 5.0, "yazi": "Chicago, %s. Şehir kimsenin değil — ya da herkesin." % oyun.tarih_yazi()},
+		{"poz": ev, "mesafe": 55.0, "yaw": -0.5, "pitch": -0.7, "sure": 5.0, "yazi": "Dedenden kalan daire. Elindeki tek sağlam şey bu."},
+		{"poz": bas, "mesafe": 45.0, "yaw": 0.2, "pitch": -0.8, "sure": 4.5, "yazi": "Gerisi sana kalmış."},
+	])
+
+func mahalle_sahnesi(id: String) -> void:
+	var m: Vector3 = harita.merkez(id)
+	var ad: String = harita.bolgeler[id]["ad"]
+	Sinema.oynat(self, [
+		{"poz": m, "mesafe": 200.0, "yaw": -0.4, "pitch": -0.9, "sure": 3.5, "yazi": ad},
+		{"poz": m, "mesafe": 70.0, "yaw": 0.5, "pitch": -0.6, "sure": 4.5, "donme": 0.1, "yazi": "%s artık senin sözünü dinliyor." % ad},
+	])
+
 func _process(delta: float) -> void:
 	_oto_kayit()
+	_sahne_kontrol(delta)
 	_ruh_guncelle(delta)
 	# Binadayken oyun saati ve dünya (gruplar, trafik, yayalar) durur; arayüz/fare/kamera canlı kalır.
 	var uy: bool = oyun.uyku_hedef >= 0
@@ -973,6 +1038,8 @@ var _hava_tur := ""
 var _bulut_x := 0.0
 var _orttu_g := 0.4
 var _yog_g := 0.0
+var _sis_g := 0.0
+var _hava_efekt: Node
 
 func _hava_kur() -> void:
 	_hava_yag = GPUParticles3D.new()
@@ -1301,7 +1368,11 @@ func _atmosfer() -> void:
 	_gunes.light_color = ((a[3] as Color).lerp(b[3], k)) * (_PALETLER[_palet][4] as Color)
 	_gunes.light_energy = gunes_g * (1.0 - 0.6 * kapali)
 	_env.fog_light_color = (((a[5] as Color).lerp(b[5], k)) * ton).lerp(ufuk, kapali * 0.5)
-	_env.fog_density = (0.0004 + 0.0009 * _yog_g) * float(efekt["sis"])
+	var hv_t: String = oyun.hava()["tur"]
+	_sis_g = lerpf(_sis_g, _yog_g if hv_t == "sis" else 0.0, 0.02)
+	_env.fog_density = (0.0004 + 0.0009 * _yog_g + 0.0055 * _sis_g) * float(efekt["sis"])
+	if _hava_efekt != null:
+		_gunes.light_energy += _hava_efekt.simsek
 	_env.ambient_light_color = ust.lerp(ufuk, 0.5)
 	_env.ambient_light_energy = lerpf(float(a[6]), float(b[6]), k)
 	# gece lamba havuzları: güneş zayıfladıkça belirir
@@ -1868,5 +1939,7 @@ func _ekran_cek(arg: String) -> void:
 		elif p[1] == "bolge":
 			arayuz.bolge_ac("southside")
 		await get_tree().create_timer(1.5, true, false, true).timeout
+	for kare in 40:   # yükleme uzunsa sayaç ilk karede dolar: ekran güncellensin
+		await get_tree().process_frame
 	get_viewport().get_texture().get_image().save_png(p[0])
 	get_tree().quit()
