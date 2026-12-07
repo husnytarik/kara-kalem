@@ -30,6 +30,13 @@ Oyun yalnızca **ölümle** biter, o da mirasçı seçilmezse. Mirasçı varsa a
 | V | Sis |
 | O | Süreli işe git |
 | J | İşe git |
+| G | Silahlar |
+| Y | Beceriler |
+| K | Aile |
+| P | Durum |
+| C | Kamerayı karaktere döndür |
+| Enter | Hile kutusu |
+| Esc | Kapat / duraklat menüsü |
 | F6 / F9 | Kaydet / yükle |
 | F11 | Tam ekran |
 
@@ -54,9 +61,13 @@ Her mahallenin: komşuları (fetih yalnızca komşudan yayılır), **karakteri**
 - Oyuncunun ayak basamadığı mahallede iş yapılamaz: **önce komşu bir mahalleye hâkim olmak** gerekir (erişim kuralı).
 - **Garnizon:** mahalleye adam koyarsan huzuru ve savunmayı artırır; kişi başı aylık $40 maaş.
 
+**Ele geçirme:** erişebildiğin mahalle; kendi mahallen, nüfuzunun en az 15 olduğu ya da komşusuna hâkim olduğun mahalledir. Nüfuz; dükkân alma (+4), haraca bağlama (+3), kiralama/devralma (+2), dostluk (+2) ve mahalle işleriyle (§11, `B` paneli) birikir. Bir mahalleyi aldığında kısa bir sinematik oynar.
+
 ### Aileler
 
 6 NPC ailesi + oyuncu. Rütbeler: **don > ikinci > danışman > kaptan > asker**; her ailenin kendi rütbe adları ve isimli kadrosu vardır. Her ailenin karakteri (saldırganlık, kültür) farklıdır.
+
+**Aile ekonomisi (aylık):** her ailenin $100 sokak geliri vardır. En zengin 3 mahallesi tam gelir verir (servet × $90), fazlası %40 verir ve her biri $60 yönetim gideri çıkarır; adam başı gider $12. Kasanın $2000 üstünün %35'i her ay harcanır; borcun %20'si silinir. Böylece büyük aile sınırsız zenginleşmez, mahallesini kaybeden de toparlanabilir.
 
 ## 5. Başlangıç: karakter ve aile
 
@@ -310,13 +321,27 @@ Yakıt $1,8/birim; arıza şansı vardır. **Kolaylık** (ekip + para + mahalle)
 
 Canlı 3D şehir: **araba trafiği, yayalar, sakinler** (isimli siviller, günlük rutin), bulutlar, **hava/ışık**, gece-gündüz, sis (`V`). Geniş caddeler, yeni araba modelleri. Sakinlerin konuşmaları ve söylentileri **bilgi** kaynağıdır.
 
+### Hava
+Hava mevsime göre değişir ve birkaç gün sürer: açık, bulutlu, yağmur, kar, sis. Yağmurda zemin ıslanır, yayalar şemsiye açar, fırtınada şimşek çakar; kar yerde birikir ve erir (şimdilik çatı ve ağaçlarda birikmez).
+
+### Mahallelerin görünüşü
+Her mahallenin kıyafeti, şapkası, araçları, kalabalığı ve sokak sohbetleri farklıdır; bazılarında isimler de değişir. Yalnızca görseldir, dengeyi etkilemez.
+
+### Sinematikler
+Yeni oyunun girişinde ve bir mahalle senin olduğunda oynar. Esc, Boşluk ya da Enter ile geçilir.
+
+### Gün sonu özeti
+Her sabah 07:00'den sonra kasaya giren-çıkan para ve önemli olaylar gösterilir. Penceredeki kutuyla kapatılabilir; gelir-gider defterindeki düğmeyle istediğin zaman açılır.
+
 ## 27. Menü ve sunum
 
 Ana menü canlı 3D bir **çalışma odası**dır: kayıttaki duruma göre dolar (silahlık, defter, harita, fotoğraflar). **Kara Defter** düşman panosu. Yükleme ekranında süzülen bina parçaları ve ipuçları. HUD'da yırtık kâğıt etiketler, pirinç düğmeler, profil halkası; duraklatınca HUD animasyonları donmaz.
 
 ## 28. Kayıt ve telemetri
 
-- **Kayıt:** F6 kaydet, F9 yükle, ana menüden "Devam Et" (birden çok yuva).
+- **Kayıt:** F6 kaydet, F9 yükle, ana menüden "Devam Et". 5 yuva ve her oyun ayında bir otomatik kayıt.
+- **Yedek:** her yuvanın bir önceki hâli `.yedek` olarak saklanır; asıl dosya bozulursa o açılır.
+- **Sürüm:** eski sürümün kaydı açılır, sonradan eklenen alanlar varsayılanla dolar. Daha yeni bir sürümün kaydı eski oyunda açılmaz. (Geliştirici: kayıt yapısı değişince `kayitlar.gd` içindeki `SURUM` ve `guncelle()`.)
 - **Telemetri:** oyun içinde olan olaylar **yalnızca yerelde** `user://telemetri.log` dosyasına yazılır; hiçbir yere gönderilmez; headless testte kapalıdır.
 
 ## 29. Denge testi (geliştirici)
@@ -328,5 +353,5 @@ Başsız simülasyon: `godot --headless --path godot -- --denge=<mod>,<gün>` (m
 ## Ek: Şu an eksik ya da erteli olanlar
 
 - Ayarlar menüsü ve **rehber** (onboarding): kullanıcı isteğiyle ertelendi.
-- Kayıt sürümleme/göç, İngilizce yerelleştirme, çıkışta takılma, ailenin kasa dengesizliği (`rakip.gd` ~89), işletme üretim zincirleri, çatışma okunabilirliği, ayrı aile ekranı.
+- İngilizce yerelleştirme, mahallelerin zamanla 2–3 ailede toplanması, işletme üretim zincirleri, çatışma okunabilirliği, ayrı aile ekranı.
 - Savaşın ve silahlı çatışmanın 3D sahnesi ve bazı kart zincirleri bölüm bölüm geliştirilecek.

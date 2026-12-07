@@ -1597,8 +1597,19 @@ func durum_yukle(d: Dictionary) -> void:
 		sil_k.migrate()
 	if not yet.has("p") or yet["p"].is_empty():
 		yet_k.baslat()
+	_eksikleri_tamamla()
 	kis_k._son_t = t
 	degisti.emit()
+
+# Eski kayıtlarda sonradan eklenen alanlar yoktur: varsayılanlarıyla doldur.
+func _eksikleri_tamamla() -> void:
+	var KY := preload("res://scripts/core/kayitlar.gd")
+	for c in [[mes, meslek.yeni()], [borc, borc_k.yeni()], [akl, aklama_k.yeni()], [pol, polis.yeni()], [mir, miras_k.yeni()],
+			[yol, yol_k.yeni()], [kis, kis_k.yeni()], [isler, isler_k.yeni()], [yet, yet_k.yeni()], [aile, aile_k.yeni()],
+			[un, un_k.yeni()], [nuf, nuf_k.yeni()], [kotu, kotu_k.yeni()], [koz, koz_k.yeni()], [firsat, firsat_k.yeni()], [gaz, gaz_k.yeni()],
+			[kasa_def, {"ay": {}, "son": []}], [zf, {"kampanya": 0.0, "durust_ay": 0, "hakim_ay": 0}],
+			[arac, {"tip": "", "yakit": 0.0, "kullan": false, "ariza": 0, "yol": 0.0}]]:
+		KY.tamamla(c[0], c[1])
 
 # ---------- günlük rastgele olaylar ----------
 func _olay() -> void:

@@ -376,14 +376,12 @@ var _son_oto := -1
 func kaydet(slot: String = "") -> void:
 	if slot == "":
 		slot = KY.aktif
-	var f := FileAccess.open(KY.yol(slot), FileAccess.WRITE)
-	if f == null:
-		oyun.kayit("Kayıt yazılamadı.", "bad")
-		return
 	var yil: int = oyun.t / 172800
 	var meta := {"tarih": Time.get_datetime_string_from_system(false, true).substr(0, 16), "yil": 1920 + yil, "tip": oyun.un_k.tip()["ad"],
 		"nesil": int(oyun.aile.get("nesil", 1)), "para": int(oyun.temiz), "oda": load("res://scripts/core/oda.gd").uret(oyun)}
-	f.store_var({"oyun": oyun.durum_al(), "oyuncu": oyuncu.global_position, "gorus": gorus.durum_al(), "surum": 2, "meta": meta}, true)
+	if not KY.yaz(KY.yol(slot), {"oyun": oyun.durum_al(), "oyuncu": oyuncu.global_position, "gorus": gorus.durum_al(), "surum": KY.SURUM, "meta": meta}):
+		oyun.kayit("Kayıt yazılamadı.", "bad")
+		return
 	if slot != "oto":
 		KY.aktif = slot
 		oyun.kayit("Oyun kaydedildi (%s)." % KY.ad(slot), "good")
@@ -395,11 +393,16 @@ func yukle(slot: String = "") -> void:
 	if yol == "":
 		oyun.kayit("Kayıt bulunamadı (F6 ile kaydet).", "bad")
 		return
-	var f := FileAccess.open(yol, FileAccess.READ)
-	var d: Variant = f.get_var(true)
-	if typeof(d) != TYPE_DICTIONARY or not d.has("oyun"):
+	var d: Dictionary = KY.oku(yol)
+	if d.is_empty():
 		oyun.kayit("Kayıt dosyası bozuk.", "bad")
 		return
+	if int(d.get("surum", 1)) > KY.SURUM:
+		oyun.kayit("Bu kayıt oyunun daha yeni bir sürümünden. Oyunu güncelle.", "bad")
+		return
+	d = KY.guncelle(d)
+	if d.has("yedekten"):
+		oyun.kayit("Kayıt bozuktu, bir önceki yedek açıldı.", "warn")
 	oyun.durum_yukle(d["oyun"])
 	gruplar.hq_yenile()
 	oyuncu.global_position = d["oyuncu"]
@@ -490,6 +493,9 @@ func _yol_suresi(hedef: Vector3) -> String:
 func takip_birak() -> void:
 	takip_id = 0
 	gruplar.takip_id = 0
+
+func _exit_tree() -> void:
+	load("res://scripts/ui/kagit_gorsel.gd").durdur()
 
 func modal_duraklat(ac: bool) -> void:
 	if ac:

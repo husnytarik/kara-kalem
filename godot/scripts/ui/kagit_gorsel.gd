@@ -12,6 +12,8 @@ const YOGUNLUK := 0.92
 
 static var _onb := {}
 static var _kilit := Mutex.new()
+static var _gorev := -1     # arka plandaki ön işleme
+static var _iptal := false  # çıkışta yarıda kesilir, yoksa oyun kapanırken dakikalarca bekler
 var _tex: ImageTexture
 
 func _init() -> void:
@@ -57,6 +59,8 @@ static func _yukle(k: String) -> ImageTexture:
 			if kaynak is Texture2D:
 				sonuc = _fotokopi((kaynak as Texture2D).get_image())
 			break
+	if _iptal and sonuc == null:
+		return null   # yarıda kaldı: önbelleğe yazma
 	_kilit.lock()
 	_onb[k] = sonuc
 	_kilit.unlock()
@@ -64,14 +68,26 @@ static func _yukle(k: String) -> ImageTexture:
 
 # Tüm panel görsellerini arka plan iş parçacığında önceden işler (ilk açılışta takılmayı önler).
 static func onisit() -> void:
+	if _gorev != -1:
+		return
 	var adlar: Array = []
 	for f in DirAccess.get_files_at(KLASOR):
 		var ad: String = f.trim_suffix(".import").trim_suffix(".remap")
 		if ad.get_extension() in UZANTILAR and not adlar.has(ad.get_basename()):
 			adlar.append(ad.get_basename())
-	WorkerThreadPool.add_task(func():
+	_gorev = WorkerThreadPool.add_task(func():
 		for a in adlar:
+			if _iptal:
+				break
 			_yukle(a))
+
+static func durdur() -> void:
+	if _gorev == -1:
+		return
+	_iptal = true
+	WorkerThreadPool.wait_for_task_completion(_gorev)
+	_gorev = -1
+	_iptal = false
 
 # Kaynak görseli kırp (yatay, üstten ~%30) -> gri -> kontrast aç -> hafif toner dokusu; sepya + alfa döndürür.
 static func _fotokopi(kaynak: Image) -> ImageTexture:
@@ -93,6 +109,8 @@ static func _fotokopi(kaynak: Image) -> ImageTexture:
 	var hist := PackedInt32Array()
 	hist.resize(256)
 	for y in gh:
+		if _iptal:
+			return null
 		for x in gw:
 			var c := img.get_pixel(x, y)
 			var l := 0.299 * c.r + 0.587 * c.g + 0.114 * c.b
@@ -120,6 +138,8 @@ static func _fotokopi(kaynak: Image) -> ImageTexture:
 	gur.frequency = 0.09
 	var cikti := Image.create(gw, gh, false, Image.FORMAT_RGBA8)
 	for y in gh:
+		if _iptal:
+			return null
 		for x in gw:
 			var l := clampf((gri[y * gw + x] - alt) / (ust - alt), 0.0, 1.0)
 			var mur := pow(1.0 - l, 1.1)

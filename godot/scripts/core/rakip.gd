@@ -10,6 +10,8 @@ var oyun: Node
 func _init(o: Node) -> void:
 	oyun = o
 
+const SOKAK_GELIRI := 100.0
+
 func fk(f: String) -> Dictionary:
 	if not oyun.fk.has(f):
 		oyun.fk[f] = {"kasa": 300.0, "moral": 50.0, "kayip": 0}
@@ -82,13 +84,24 @@ func ay() -> void:
 # ---------- ekonomi ----------
 func _ekonomi(f: String) -> void:
 	var d: Dictionary = fk(f)
-	var gelir := 0.0
+	var gelir := SOKAK_GELIRI   # mahallesiz aile de sokak işinden kazanır, toparlanabilir
+	var say := 0
+	var paylar: Array = []
 	for id in oyun.bolge:
 		if oyun.hakim_of(id) == f:
-			gelir += oyun.bolge[id]["servet"] * 90.0
-	var gider: float = oyun.aile_uyeleri(f).size() * 12.0
-	d["kasa"] = clampf(d["kasa"] + gelir - gider, -600.0, 6000.0)
-	var say := bolge_say(f)
+			paylar.append(oyun.bolge[id]["servet"] * 90.0)
+	paylar.sort()
+	paylar.reverse()
+	for pay in paylar:   # en zengin 3 mahalle tam verir; uzaktakilerden pay sızar
+		gelir += pay if say < 3 else pay * 0.4
+		say += 1
+	var gider: float = oyun.aile_uyeleri(f).size() * 12.0 + maxi(0, say - 3) * 60.0
+	var kasa: float = d["kasa"] + gelir - gider
+	if kasa > 2000.0:
+		kasa -= (kasa - 2000.0) * 0.35   # zenginlik rüşvete ve gösterişe akar
+	elif kasa < 0.0:
+		kasa *= 0.8                      # alacaklılar borcun bir kısmını siler
+	d["kasa"] = clampf(kasa, -600.0, 6000.0)
 	var dm: float = 3.0 if gelir > gider else (-5.0 if d["kasa"] < 0.0 else -1.5)
 	if say > 3:
 		dm -= 3.0 * (say - 3)   # fazla büyüyen aile gevşer, iç çekişme artar
