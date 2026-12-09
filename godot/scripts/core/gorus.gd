@@ -57,6 +57,9 @@ render_mode unshaded, depth_test_disabled, cull_disabled, blend_mix;
 uniform sampler2D depth_tex : hint_depth_texture, repeat_disable, filter_nearest;
 uniform sampler2D sis : filter_linear, repeat_disable;
 uniform vec4 alan;
+uniform vec2 merkez;        // karakterin x,z'si
+uniform float uzak = 0.0;   // karakterden uzaklaştıkça kararma gücü (harita görünümünde 0)
+uniform float gece = 0.0;
 void vertex() { POSITION = vec4(VERTEX.xy, 1.0, 1.0); }
 void fragment() {
 	float d = textureLod(depth_tex, SCREEN_UV, 0.0).r;
@@ -71,8 +74,9 @@ void fragment() {
 		float dis = (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) ? 1.0 : 0.0;
 		float bilinmeyen = max(1.0 - f.r, dis);
 		float soluk = 1.0 - f.g;
-		float a = mix(0.0, 0.5, soluk);
-		a = mix(a, 0.96, bilinmeyen);
+		float m = smoothstep(55.0, 200.0, distance(w.xz, merkez)) * uzak;
+		float a = mix(0.0, mix(0.5, mix(0.78, 0.94, gece), m), soluk);
+		a = mix(a, mix(0.96, 0.99, m), bilinmeyen);
 		ALBEDO = mix(vec3(0.02, 0.03, 0.06), vec3(0.0, 0.0, 0.02), bilinmeyen);
 		ALPHA = a;
 	}
@@ -91,6 +95,25 @@ void fragment() {
 	_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_mi)
 	guncelle()
+
+# Uzak kararmanın merkezi ve gücü; sokak.gd her karede çağırır.
+func karanlik_ayarla(p: Vector3, uzak: float, gece: float) -> void:
+	var m: ShaderMaterial = (_mi.mesh as QuadMesh).material
+	m.set_shader_parameter("merkez", Vector2(p.x, p.z))
+	m.set_shader_parameter("uzak", uzak)
+	m.set_shader_parameter("gece", gece)
+
+const R_DEKOR := 100.0      # ağaç ve direkler bu yarıçapta, ışıklar R_OYUNCU içinde çizilir
+
+# Çizilsin mi: karakterin yakını ya da şu an görülen yer.
+func cizilir(p: Vector3, yakin: float) -> bool:
+	if not acik:
+		return true
+	var o: Vector3 = sokak.oyuncu.global_position
+	return Vector2(p.x - o.x, p.z - o.z).length_squared() < yakin * yakin or gorunur(p)
+
+func isik_yanar(p: Vector3) -> bool:
+	return cizilir(p, R_OYUNCU)
 
 # ---------- sorgular ----------
 func _idx(p: Vector3) -> int:

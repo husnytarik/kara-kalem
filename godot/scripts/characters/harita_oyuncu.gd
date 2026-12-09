@@ -6,6 +6,8 @@ var oyun: Node   # araba hız çarpanı ve yakıt için
 var hiz := 9.0                       # m/s (oyun hızıyla çarpılır)
 var _yol := PackedVector3Array()
 var _govde: Node3D
+var _model: Node3D                   # animasyonlu karakter (karakter_model.gd); yoksa çubuk adam
+const BOY := 5.0                     # haritada yukarıdan görünür olsun diye büyük (gerçek 1.8 m)
 var _cizgi: MeshInstance3D
 var _im := ImmediateMesh.new()
 var _isaret: MeshInstance3D
@@ -13,9 +15,14 @@ var _isaret: MeshInstance3D
 func _ready() -> void:
 	_govde = Node3D.new()
 	add_child(_govde)
-	var m: Node3D = load("res://scripts/core/cubuk.gd").kisi(Color(0.85, 0.2, 0.15))
-	_govde.add_child(m)
-	_govde.scale = Vector3.ONE * 3.0   # yukarıdan görünür olsun
+	var km: Node3D = load("res://scripts/characters/karakter_model.gd").new()
+	_govde.add_child(km)
+	if km.kur("res://assets/characters/base/BaseCharacter.glb", BOY):
+		_model = km
+	else:
+		km.queue_free()
+		_govde.add_child(load("res://scripts/core/cubuk.gd").kisi(Color(0.85, 0.2, 0.15)))
+		_govde.scale = Vector3.ONE * 3.0   # yukarıdan görünür olsun
 	var halka := MeshInstance3D.new()
 	var tor := TorusMesh.new()
 	tor.inner_radius = 3.8
@@ -109,6 +116,8 @@ func _process(delta: float) -> void:
 	if oyun != null and kalan >= 0.0:
 		oyun.arac_k.adim(global_position.distance_to(once))
 	global_position.y = harita.yuk(global_position.x, global_position.z)   # araziyi izle
+	if _model != null:
+		_model.hareket(global_position.distance_to(once) / maxf(delta, 0.0001) / (BOY / 1.8))
 	_isaret.visible = _yol.size() > 0
 	_im.clear_surfaces()
 	if _yol.size() > 0:

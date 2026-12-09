@@ -810,7 +810,26 @@ func mahalle_sahnesi(id: String) -> void:
 		{"poz": m, "mesafe": 70.0, "yaw": 0.5, "pitch": -0.6, "sure": 4.5, "donme": 0.1, "yazi": "%s artık senin sözünü dinliyor." % ad},
 	])
 
+var _isik_son := 0
+
+# Karakterden uzağı karart; ışık, ağaç ve direklerden yalnızca yakındakileri/görülenleri çiz (saniyede 3 kez).
+func _isik_guncelle() -> void:
+	if gorus == null or not harita.has_meta("dekor"):
+		return
+	var gece: float = clampf((0.8 - float(_gunes.light_energy)) / 0.55, 0.0, 1.0)
+	gorus.karanlik_ayarla(oyuncu.global_position, 0.0 if _harita_modu else 1.0, gece)
+	var simdi := Time.get_ticks_msec()   # gerçek süre: oyun duraklasa da güncellenir
+	if simdi - _isik_son < 330:
+		return
+	_isik_son = simdi
+	if not harita.has_meta("isik_gorur"):
+		harita.set_meta("isik_gorur", gorus.isik_yanar)
+	if harita.has_meta("bina_model"):
+		harita.get_meta("bina_model").guncelle(oyuncu.global_position, gorus.cizilir)
+	harita.get_meta("dekor").kirp(gorus.cizilir, gorus.R_OYUNCU, gorus.R_DEKOR, gece > 0.01)
+
 func _process(delta: float) -> void:
+	_isik_guncelle()
 	_oto_kayit()
 	_sahne_kontrol(delta)
 	_ruh_guncelle(delta)

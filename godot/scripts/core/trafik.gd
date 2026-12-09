@@ -163,8 +163,8 @@ func _gorsel_kur() -> void:
 		bas_mm.set_instance_transform(i, h["xf"])
 	var kara := StandardMaterial3D.new()
 	kara.albedo_color = Color(0.07, 0.07, 0.08)
-	_mm_ekle(govde_mm, kara)
-	_mm_ekle(bas_mm, kara)
+	_mm_ekle(govde_mm, kara).add_to_group("kirpilir")
+	_mm_ekle(bas_mm, kara).add_to_group("kirpilir")
 	_mm_k = _lamba_mm(lamba, Color(1.0, 0.15, 0.1))
 	_mm_s = _lamba_mm(lamba, Color(1.0, 0.75, 0.1))
 	_mm_y = _lamba_mm(lamba, Color(0.15, 1.0, 0.35))
@@ -197,12 +197,13 @@ func _gecit_kur() -> void:
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
 
-func _mm_ekle(mm: MultiMesh, mt: Material) -> void:
+func _mm_ekle(mm: MultiMesh, mt: Material) -> MultiMeshInstance3D:
 	var mi := MultiMeshInstance3D.new()
 	mi.multimesh = mm
 	mi.material_override = mt
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
+	return mi
 
 func _lamba_mm(mesh: Mesh, renk: Color) -> MultiMesh:
 	var mm := MultiMesh.new()
@@ -222,11 +223,13 @@ func _lamba_guncelle(bas_i: int = 0, son_i: int = -1) -> void:
 	var yok := Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO)
 	for i in range(bas_i, _basliklar.size() if son_i < 0 else son_i):
 		var h: Dictionary = _basliklar[i]
-		var d := _durum(_kav[h["j"]], h["eksen"])
+		var d: int = _durum(_kav[h["j"]], h["eksen"])
 		var xf: Transform3D = h["xf"]
 		var on := xf.basis.z * 0.17
 		# ışıkların bakış yönü: Basis.looking_at(..., true) +Z'yi yöne çevirir
 		var kon := xf.origin + on
+		if harita.has_meta("isik_gorur") and not harita.get_meta("isik_gorur").call(kon):
+			d = -1   # görülmeyen kavşağın ışığı yanmaz
 		_mm_k.set_instance_transform(i, Transform3D(Basis.IDENTITY, kon + Vector3(0, 0.36, 0)) if d == 2 else yok)
 		_mm_s.set_instance_transform(i, Transform3D(Basis.IDENTITY, kon) if d == 1 else yok)
 		_mm_y.set_instance_transform(i, Transform3D(Basis.IDENTITY, kon - Vector3(0, 0.36, 0)) if d == 0 else yok)

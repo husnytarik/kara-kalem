@@ -42,6 +42,11 @@ func _ready() -> void:
 		var mb: String = bolge_at(n.global_position)
 		yerler.append({"ad": n.ad, "bolge": mb if mb != "" else n.bolge, "ozel": n.ozel, "pos": n.global_position, "aabb": a,
 			"xf": n.global_transform, "ters": n.global_transform.affine_inverse(), "yerel": yerel})
+	var modelli := Node3D.new()   # süs binalara 3D model (yakında), uzakta kutu
+	modelli.set_script(load("res://scripts/core/bina_model.gd"))
+	add_child(modelli)
+	modelli.kur(self, get_tree().get_nodes_in_group("bina").filter(func(b): return b.dolgu))
+	set_meta("bina_model", modelli)
 	for n in get_tree().get_nodes_in_group("iskele"):
 		var m := n as MeshInstance3D
 		_iskeleler.append(m.global_transform * m.mesh.get_aabb())
