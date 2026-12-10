@@ -150,9 +150,9 @@ def izgara(reg, aci, sa, sb, w, warp=0.0, lam=70.0, birak=0.12):
         for k in range(-int(R / sp) - 1, int(R / sp) + 2):
             if rng.random() < birak:
                 continue
-            off = (k + 0.5) * sp + rng.uniform(-3, 3)
+            off = (k + 0.5) * sp
             t0, t1 = -R, R
-            if rng.random() < 0.25:
+            if False:   # yarım/çıkmaz sokak yok: düzenli ızgara
                 if rng.random() < 0.5:
                     t0 = rng.uniform(-R * 0.6, 0)
                 else:
@@ -170,12 +170,12 @@ def izgara(reg, aci, sa, sb, w, warp=0.0, lam=70.0, birak=0.12):
                 yol_ekle(pts, w, "yan")
 
 
-izgara("southside", 7, 40, 38, 6, 1.5, 90, 0.5)
-izgara("hilltop", -22, 46, 42, 6, 7.0, 60, 0.5)
-izgara("downtown", 10, 36, 34, 7, 1.0, 90, 0.4)
-izgara("eastside", -9, 44, 40, 6, 3.0, 90, 0.55)
-izgara("flats", 0, 46, 40, 6, 2.0, 100, 0.5)
-izgara("docks", 0, 110, 60, 7, 1.5, 100, 0.2)
+izgara("southside", 0, 40, 38, 6, 0.0, 90, 0.0)
+izgara("hilltop", 0, 46, 42, 6, 0.0, 60, 0.0)
+izgara("downtown", 0, 36, 34, 7, 0.0, 90, 0.0)
+izgara("eastside", 0, 44, 40, 6, 0.0, 90, 0.0)
+izgara("flats", 0, 46, 40, 6, 0.0, 100, 0.0)
+izgara("docks", 0, 110, 60, 7, 0.0, 100, 0.0)
 
 # ---------------- yol maskeleri ----------------
 M_KALDIR = Image.new("L", (W, H), 0)
@@ -330,7 +330,7 @@ def lotla(y, sira_no=0):
             sb_ = rng.uniform(*tp["set"])
             off = y["w"] / 2 + KALDIRIM + 1.1 + sb_ + d / 2 + sira_no * 13.5
             cx, cz = m[0] + N[0] * off, m[1] + N[1] * off
-            th = math.atan2(-T[1], T[0])
+            th = math.atan2(-T[1], T[0]) + (math.pi if yan > 0 else 0.0)   # yerel +Z (cephe) yola baksın
             reg = inreg(cx, cz)
             if reg == reg0 and lot_dene(cx, cz, th, wl - 0.5, d, reg):
                 kat = rng.choice(tp["kat"])
@@ -390,7 +390,10 @@ for gecis in range(2):
             wl0, d0, fab = rng.uniform(24, 38), rng.uniform(14, 20), True
         T = teget[k]
         th0 = math.atan2(-T[1], T[0])
-        for sc_, dth in ((1.0, 0.0), (0.8, 0.0), (0.65, 0.0), (0.8, 0.35), (0.65, -0.35), (0.55, 0.0)):
+        N0 = np.array([-T[1], T[0]])
+        if float(np.dot(ornek[k] - np.array([gx, gz]), N0)) < 0:   # yol -N tarafında: cephe (+Z=N) yola bakmaz, çevir
+            th0 += math.pi
+        for sc_, dth in ((1.0, 0.0), (0.85, 0.0), (0.7, 0.0), (0.6, 0.0), (0.5, 0.0), (0.4, 0.0)):
             th = th0 + dth
             wl, d = wl0 * sc_, d0 * sc_
             if wl < 7 or d < 7:
@@ -503,11 +506,11 @@ tex[birlesim] = ZEMIN_R[birlesim]
 # parklar: bina/yol olmayan geniş boşluklar
 bos = birlesim & ~OCC & ~KALDIR & ~RAY & ~LOTMASK & ~SU
 dist = ndi.distance_transform_edt(bos) / S
-cekirdek = dist >= 4.5
-park = ndi.binary_dilation(cekirdek, iterations=int(4.5 * S)) & bos
+cekirdek = dist >= 2.2
+park = ndi.binary_dilation(cekirdek, iterations=int(2.2 * S)) & bos
 lab, n = ndi.label(park)
 alan = ndi.sum(park, lab, range(1, n + 1)) / (S * S)
-park = np.isin(lab, [k + 1 for k in range(n) if alan[k] > 160])
+park = np.isin(lab, [k + 1 for k in range(n) if alan[k] > 60])
 PARK_R = np.array([66, 116, 56], np.float32) + ci[..., None] * np.array([6, 9, 5])
 tex[park] = PARK_R[park]
 # kıyı kumu

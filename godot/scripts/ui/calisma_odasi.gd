@@ -3,6 +3,7 @@ extends Node3D
 # Oyun durumu `ozet` ile gelir (oda.gd); oda ona göre dolar: para, silah, adam (şapkalar), aranma, mahalle...
 # Eşya yerleri sabittir; yalnızca modeller/malzemeler değişir (özelleştirme için `oda_ozel`).
 
+const OdaMobilya := preload("res://scripts/core/oda_mobilya.gd")
 const Oda := preload("res://scripts/core/oda.gd")
 
 var _ozet: Dictionary = {}
@@ -51,6 +52,24 @@ func _sil(ebv: Node3D, yaricap: float, yuk: float, poz: Vector3, m: Material, ro
 	mi.material_override = m
 	ebv.add_child(mi)
 	return mi
+
+# Katalog modeli (assets/environment/furniture/<ad>.glb). boy: hedef genişlik/yükseklik ölçeği (çarpan).
+func _model(ebv: Node3D, ad: String, poz: Vector3, rot_y: float = 0.0, olcek: Vector3 = Vector3.ONE) -> Node3D:
+	var yol := "res://assets/environment/furniture/%s.glb" % ad
+	if not ResourceLoader.exists(yol):
+		return null
+	var n: Node3D = (load(yol) as PackedScene).instantiate()
+	n.position = poz
+	n.rotation_degrees.y = rot_y
+	n.scale = olcek
+	ebv.add_child(n)
+	return n
+
+# Katalogdan seçili mobilya (oyun içinde değiştirilebilir). poz: yuvanın taban konumu.
+func _mob(yuva: String, ebv: Node3D, poz: Vector3 = Vector3.ZERO, ek_olcek: Vector3 = Vector3.ONE) -> Node3D:
+	var s: Dictionary = OdaMobilya.secili(_ozet.get("mob", {}), yuva)
+	var ol: Vector3 = s.get("olcek", Vector3.ONE)
+	return _model(ebv, String(s["model"]), poz + (s.get("yer", Vector3.ZERO) as Vector3), float(s.get("rot", 0.0)), ol * ek_olcek)
 
 func _grup(ebv: Node3D, poz: Vector3, rot_y: float = 0.0) -> Node3D:
 	var n := Node3D.new()
@@ -121,8 +140,9 @@ func _kabuk() -> void:
 	_kutu(self, Vector3(0.04, 0.95, 5.0), Vector3(-2.97, 0.48, 0.1), lambri)
 	_kutu(self, Vector3(6.0, 0.06, 0.06), Vector3(0, 0.97, -2.35), _mat(Color(0.12, 0.07, 0.05), 0.5))
 	# halı
-	_kutu(self, Vector3(3.0, 0.02, 2.2), Vector3(0.3, 0.01, -0.35), _mat(_ozel.get("hali", Color(0.38, 0.09, 0.10)), 1.0))
-	_kutu(self, Vector3(2.7, 0.025, 1.9), Vector3(0.3, 0.012, -0.35), _mat(Color(0.28, 0.06, 0.08), 1.0))
+	if _ozel.has("hali") or _mob("hali", self, Vector3(0.3, 0.0, -0.35)) == null:
+		_kutu(self, Vector3(3.0, 0.02, 2.2), Vector3(0.3, 0.01, -0.35), _mat(_ozel.get("hali", Color(0.38, 0.09, 0.10)), 1.0))
+		_kutu(self, Vector3(2.7, 0.025, 1.9), Vector3(0.3, 0.012, -0.35), _mat(Color(0.28, 0.06, 0.08), 1.0))
 
 # ---------- pencere ve dış dünya ----------
 func _pencere() -> void:
@@ -188,12 +208,13 @@ func _masa() -> void:
 	var ahsap := _mat(_ozel.get("masa", Color(0.25, 0.12, 0.07)), 0.4)
 	var koyu := _mat(Color(0.15, 0.07, 0.04), 0.5)
 	var m := _grup(self, Vector3(0.5, 0, -1.4))
-	_kutu(m, Vector3(1.8, 0.07, 0.85), Vector3(0, 0.78, 0), ahsap)
-	for sx in [-0.72, 0.72]:
-		_kutu(m, Vector3(0.5, 0.74, 0.75), Vector3(sx, 0.37, 0), koyu)
-		for dy in [0.2, 0.5]:
-			_kutu(m, Vector3(0.36, 0.02, 0.02), Vector3(sx, dy, 0.38), _mat(Color(0.7, 0.55, 0.25), 0.3, 0.8))
-	_kutu(m, Vector3(0.95, 0.5, 0.05), Vector3(0, 0.5, -0.33), koyu)
+	if _mob("masa", m) == null:
+		_kutu(m, Vector3(1.8, 0.07, 0.85), Vector3(0, 0.78, 0), ahsap)
+		for sx in [-0.72, 0.72]:
+			_kutu(m, Vector3(0.5, 0.74, 0.75), Vector3(sx, 0.37, 0), koyu)
+			for dy in [0.2, 0.5]:
+				_kutu(m, Vector3(0.36, 0.02, 0.02), Vector3(sx, dy, 0.38), _mat(Color(0.7, 0.55, 0.25), 0.3, 0.8))
+		_kutu(m, Vector3(0.95, 0.5, 0.05), Vector3(0, 0.5, -0.33), koyu)
 	var y := 0.815
 	# yeşil abajurlu masa lambası
 	_sil(m, 0.07, 0.03, Vector3(-0.6, y + 0.015, -0.1), _mat(Color(0.65, 0.5, 0.2), 0.3, 0.8))
@@ -257,7 +278,8 @@ func _kasa() -> void:
 	var k := Oda.para_kademe(int(_ozet["para"]))
 	var gov := _mat(Color(0.14, 0.15, 0.16), 0.4, 0.7)
 	var ks := _grup(self, Vector3(-2.55, 0, -1.95))
-	_kutu(ks, Vector3(0.65, 0.85, 0.6), Vector3(0, 0.425, 0), gov)
+	if _model(ks, "Kasa_Celik", Vector3(0, 0, 0.0), 0.0, Vector3.ONE * 0.78) == null:
+		_kutu(ks, Vector3(0.65, 0.85, 0.6), Vector3(0, 0.425, 0), gov)
 	_sil(ks, 0.09, 0.04, Vector3(0.0, 0.5, 0.31), _mat(Color(0.7, 0.55, 0.25), 0.3, 0.8), Vector3(90, 0, 0))
 	if k >= 6:   # kasanın üstünde ve önünde balyalar
 		var yesil := _mat(Color(0.28, 0.45, 0.25), 0.9)
@@ -272,6 +294,8 @@ func _kasa() -> void:
 func _sandalye() -> void:
 	var deri := _mat(_ozel.get("koltuk", Color(0.22, 0.10, 0.06)), 0.55)
 	var s := _grup(self, Vector3(0.5, 0, -2.0), 8.0)
+	if _mob("sandalye", s) != null:
+		return
 	_kutu(s, Vector3(0.62, 0.12, 0.6), Vector3(0, 0.48, 0), deri)
 	_kutu(s, Vector3(0.62, 0.75, 0.12), Vector3(0, 0.95, -0.3), deri)
 	_sil(s, 0.04, 0.45, Vector3(0, 0.22, 0), _mat(Color(0.1, 0.1, 0.1), 0.4, 0.6))
@@ -280,19 +304,28 @@ func _sandalye() -> void:
 func _koltuk() -> void:
 	var deri := _mat(_ozel.get("koltuk", Color(0.22, 0.10, 0.06)), 0.55)
 	var k := _grup(self, Vector3(-1.45, 0, 0.45), -38.0)
-	_kutu(k, Vector3(0.9, 0.3, 0.85), Vector3(0, 0.25, 0), deri)
-	_kutu(k, Vector3(0.9, 0.7, 0.2), Vector3(0, 0.7, -0.35), deri)
-	for sx in [-0.5, 0.5]:
-		_kutu(k, Vector3(0.14, 0.45, 0.85), Vector3(sx, 0.38, 0), deri)
-	_kutu(k, Vector3(0.66, 0.1, 0.62), Vector3(0, 0.45, 0.05), deri.duplicate())
+	if _mob("koltuk", k) == null:
+		_kutu(k, Vector3(0.9, 0.3, 0.85), Vector3(0, 0.25, 0), deri)
+		_kutu(k, Vector3(0.9, 0.7, 0.2), Vector3(0, 0.7, -0.35), deri)
+		for sx in [-0.5, 0.5]:
+			_kutu(k, Vector3(0.14, 0.45, 0.85), Vector3(sx, 0.38, 0), deri)
+		_kutu(k, Vector3(0.66, 0.1, 0.62), Vector3(0, 0.45, 0.05), deri.duplicate())
 	# yan sehpa ve gazete
-	_sil(self, 0.3, 0.55, Vector3(-2.35, 0.28, 0.5), _mat(Color(0.18, 0.1, 0.06), 0.4))
+	if _model(self, "Sehpa_Telefon", Vector3(-2.35, 0, 0.5), 0.0, Vector3(1.1, 0.77, 1.1)) == null:
+		_sil(self, 0.3, 0.55, Vector3(-2.35, 0.28, 0.5), _mat(Color(0.18, 0.1, 0.06), 0.4))
+	_model(self, "Gramofon", Vector3(-2.7, 0, 1.9), 135.0, Vector3.ONE * 0.8)
+	_model(self, "Saksi_Palmiye", Vector3(2.7, 0, 1.6), 0.0, Vector3.ONE * 0.9)
 	_kutu(self, Vector3(0.28, 0.015, 0.2), Vector3(-2.35, 0.57, 0.5), _mat(Color(0.8, 0.77, 0.68), 1.0)).rotation_degrees.y = 20
 
 # ---------- raflar ----------
 func _kitaplik() -> void:
 	var ahsap := _mat(Color(0.17, 0.10, 0.06), 0.5)
 	var k := _grup(self, Vector3(-2.78, 0, -0.1), 90.0)
+	if _model(k, "Dolap_Kitaplik", Vector3(0, 0, -0.2), 0.0, Vector3(1.05, 1.05, 1.0)) != null:
+		for i in clampi(int(_ozet["nesil"]), 1, 4):
+			var f := _kutu(k, Vector3(0.14, 0.18, 0.02), Vector3(-0.6 + i * 0.25, 2.4, 0.0), _mat(Color(0.55, 0.45, 0.2), 0.3, 0.7))
+			f.rotation_degrees.x = -8
+		return
 	_kutu(k, Vector3(0.04, 2.3, 0.3), Vector3(-0.9, 1.15, 0), ahsap)
 	_kutu(k, Vector3(0.04, 2.3, 0.3), Vector3(0.9, 1.15, 0), ahsap)
 	_kutu(k, Vector3(1.84, 2.3, 0.03), Vector3(0, 1.15, -0.14), ahsap)
@@ -399,11 +432,12 @@ func _silah_dolabi() -> void:
 	var ahsap := _mat(Color(0.2, 0.11, 0.065), 0.45)
 	var pirinc := _mat(Color(0.7, 0.55, 0.25), 0.3, 0.8)
 	var g := _grup(self, Vector3(-1.45, 0, -2.13))
-	_kutu(g, Vector3(1.5, 0.68, 0.46), Vector3(0, 0.34, 0), ahsap)
-	_kutu(g, Vector3(1.58, 0.04, 0.52), Vector3(0, 0.7, 0.01), ahsap)
-	for sx in [-0.37, 0.37]:
-		_kutu(g, Vector3(0.68, 0.54, 0.015), Vector3(sx, 0.34, 0.235), _mat(Color(0.15, 0.08, 0.045), 0.5))
-		_sil(g, 0.018, 0.03, Vector3(sx - signf(sx) * 0.27, 0.36, 0.255), pirinc, Vector3(90, 0, 0))
+	if _model(g, "Dolap_Sifonyer", Vector3(0, 0, -0.2), 0.0, Vector3(1.17, 0.73, 0.8)) == null:
+		_kutu(g, Vector3(1.5, 0.68, 0.46), Vector3(0, 0.34, 0), ahsap)
+		_kutu(g, Vector3(1.58, 0.04, 0.52), Vector3(0, 0.7, 0.01), ahsap)
+		for sx in [-0.37, 0.37]:
+			_kutu(g, Vector3(0.68, 0.54, 0.015), Vector3(sx, 0.34, 0.235), _mat(Color(0.15, 0.08, 0.045), 0.5))
+			_sil(g, 0.018, 0.03, Vector3(sx - signf(sx) * 0.27, 0.36, 0.255), pirinc, Vector3(90, 0, 0))
 	var silahlar: Array = _ozet["silah"]
 	if silahlar.is_empty():
 		return
@@ -442,12 +476,13 @@ func _silah_modeli(kat: String, ozel: bool) -> Node3D:
 
 func _harita() -> void:
 	var h := _grup(self, Vector3(-0.1, 1.85, -2.37))
-	_kutu(h, Vector3(1.0, 0.68, 0.03), Vector3.ZERO, _mat(Color(0.12, 0.08, 0.05), 0.5))
-	_kutu(h, Vector3(0.92, 0.6, 0.02), Vector3(0, 0, 0.012), _mat(Color(0.5, 0.43, 0.3), 1.0))
-	for i in 8:   # sokak çizgileri
-		_kutu(h, Vector3(0.9, 0.006, 0.004), Vector3(0, -0.26 + i * 0.075, 0.025), _mat(Color(0.35, 0.28, 0.2), 1.0))
-	for i in 6:
-		_kutu(h, Vector3(0.006, 0.58, 0.004), Vector3(-0.38 + i * 0.15, 0, 0.026), _mat(Color(0.35, 0.28, 0.2), 1.0))
+	if _model(h, "Harita_Sehir", Vector3.ZERO, 0.0, Vector3.ONE * 0.65) == null:
+		_kutu(h, Vector3(1.0, 0.68, 0.03), Vector3.ZERO, _mat(Color(0.12, 0.08, 0.05), 0.5))
+		_kutu(h, Vector3(0.92, 0.6, 0.02), Vector3(0, 0, 0.012), _mat(Color(0.5, 0.43, 0.3), 1.0))
+		for i in 8:   # sokak çizgileri
+			_kutu(h, Vector3(0.9, 0.006, 0.004), Vector3(0, -0.26 + i * 0.075, 0.025), _mat(Color(0.35, 0.28, 0.2), 1.0))
+		for i in 6:
+			_kutu(h, Vector3(0.006, 0.58, 0.004), Vector3(-0.38 + i * 0.15, 0, 0.026), _mat(Color(0.35, 0.28, 0.2), 1.0))
 	var iglen := clampi(int(_ozet["mahalle"]), 0, 12)
 	var r := RandomNumberGenerator.new()
 	r.seed = 77

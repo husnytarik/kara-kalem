@@ -143,7 +143,7 @@ func _ready() -> void:
 	_ipucu.modulate = Color("d6c49c")
 	hud.add_child(_ipucu)
 	var yardim := Label.new()
-	yardim.text = "Sol tık: git/binaya gir/kovala · Sağ tık: bina-adam bilgisi · Sağ tık sürükle: döndür · Tekerlek: yakınlaş · WASD: kaydır · C: ortala · Boşluk: duraklat · V: sis aç/kapa · 1/2/3: hız · B: mahalle · T: adamlar · F: defter · H: eve git · J: işe git · O: süreli işe git · F6: kaydet · F9: yükle · F11: tam ekran"
+	yardim.text = "Sol tık: git/binaya gir/kovala · Sağ tık: bina-adam bilgisi · Sağ tık sürükle: döndür · Tekerlek: yakınlaş · WASD: kaydır · C: ortala · Boşluk: duraklat · V: sis aç/kapa · 1/2/3: hız · B: mahalle · T: adamlar · F: defter · R: yazıhane · H: eve git · J: işe git · O: süreli işe git · F6: kaydet · F9: yükle · F11: tam ekran"
 	yardim.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
 	yardim.offset_left = 205
 	yardim.offset_top = -26
@@ -358,6 +358,14 @@ func _ready() -> void:
 			var dd := a.substr(8).split(",")
 			load("res://scripts/core/denge_testi.gd").calistir(oyun, dd[0], int(dd[1]), self)
 			get_tree().quit()
+		elif a == "--yuru-film":
+			_yuru_film()
+		elif a.begins_with("--savas-film="):
+			Engine.set_meta("savas_film", true)
+			_savas_testi(a.substr(13), true)
+		elif a.begins_with("--savas-demo="):
+			Engine.set_meta("savas_demo", true)
+			_savas_testi(a.substr(13), false)
 		elif a.begins_with("--savas="):
 			_savas_testi(a.substr(8))
 		elif a == "--test":
@@ -638,6 +646,7 @@ func _unhandled_input(e: InputEvent) -> void:
 			KEY_F: arayuz.defter_ac()
 			KEY_G: arayuz.silah_ac()
 			KEY_Y: arayuz.yetenek_ac()
+			KEY_R: arayuz.oda_ac()
 			KEY_V:
 				gorus.acik = not gorus.acik
 				gorus.guncelle()
@@ -655,6 +664,11 @@ func _unhandled_input(e: InputEvent) -> void:
 			KEY_F11:
 				var tam := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
 				DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if tam else DisplayServer.WINDOW_MODE_FULLSCREEN)
+			KEY_F8:
+				if get_tree().root.get_node_or_null("AnimGaleri") == null:
+					var gl: CanvasLayer = load("res://scripts/ui/animasyon_galeri.gd").new()
+					gl.name = "AnimGaleri"
+					get_tree().root.add_child(gl)
 			KEY_F6: kaydet()
 			KEY_F9: yukle()
 			KEY_F10:
@@ -998,7 +1012,28 @@ func _otomatik_test() -> void:
 	_hiz = 4.0
 
 # Doğrulama: verilen türden bir grubu yanına getirir, diyaloğu açar ve tüm seçenekleri dener.
-func _savas_testi(tur: String) -> void:
+# Video: oyuncu haritada üç farklı binaya sırayla yürür, sonra kapanır.
+func _yuru_film() -> void:
+	await get_tree().create_timer(2.0).timeout
+	for i in 3:
+		var aday: Array = []
+		for k in harita.yerler.size():
+			var m: Vector3 = harita.yerler[k]["aabb"].get_center()
+			var d := Vector2(m.x - oyuncu.global_position.x, m.z - oyuncu.global_position.z).length()
+			if d > 90.0 and d < 200.0:
+				aday.append(k)
+		if aday.is_empty():
+			break
+		var kk: int = aday[randi() % aday.size()]
+		oyuncu.git(harita.kapi_nokta(kk, oyuncu.global_position))
+		var t := 0.0
+		while t < 25.0 and oyuncu._yol.size() > 0:
+			await get_tree().process_frame
+			t += get_process_delta_time()
+		await get_tree().create_timer(1.5).timeout
+	get_tree().quit()
+
+func _savas_testi(tur: String, oto: bool = true) -> void:
 	oyun.adam_tut()
 	oyun.adam_tut()
 	var g: Dictionary = {}
@@ -1008,7 +1043,7 @@ func _savas_testi(tur: String) -> void:
 			break
 	g["kisi"] = 5
 	await get_tree().process_frame
-	savas_baslat(g, 1.0, func(s): print("TEST sonuc: ", s), tur, true)
+	savas_baslat(g, 1.0, func(s): print("TEST sonuc: ", s), tur, oto)
 
 func _diyalog_testi(tur: String) -> void:
 	for g in gruplar.liste:
@@ -1473,6 +1508,12 @@ func _ekran_cek(arg: String) -> void:
 			_palet_uygula(int(p[2]))
 		elif p[1] == "ben":
 			arayuz.ben_ac()
+		elif p[1] == "oda":   # --ekran=x.png,oda,masa=yazi,koltuk=club
+			for i in range(2, p.size()):
+				var kv := p[i].split("=")
+				oyun.oda_mob[kv[0]] = kv[1]
+			oyuncu.gir(oyun._ev)
+			arayuz.oda_ac()
 		elif p[1] == "adam":
 			oyun.adamlar.append({"id": 91, "ad": "Joe Moretti", "yumruk": 70, "bicak": 55, "zeka": 60, "gorev": "", "silah": "bicak", "sadakat": 75})
 			arayuz.adamlar_ac()

@@ -47,6 +47,39 @@ func baslat(o: Node, v: Dictionary, oto: bool = false) -> void:
 	add_child(_seviye)
 	_seviye.global_position = ORIJIN
 	_birimleri_kur()
+	if Engine.has_meta("savas_film"):
+		var cl := CanvasLayer.new()
+		add_child(cl)
+		var lb := Label.new()
+		lb.text = "MAVİ: senin ekip   ·   SARI: sen   ·   KIRMIZI/TURUNCU: düşman   ·   sarı çizgi: kurşun"
+		lb.position = Vector2(20, 960)
+		lb.add_theme_font_size_override("font_size", 22)
+		lb.add_theme_color_override("font_outline_color", Color.BLACK)
+		lb.add_theme_constant_override("outline_size", 6)
+		cl.add_child(lb)
+	if Engine.has_meta("savas_film"):   # video: iki taraf yakın dursun, kavga uzasın
+		for b in birimler:
+			var i2: int = birimler.filter(func(x): return x.takim == b.takim).find(b)
+			b.global_position = ORIJIN + Vector3(-9.0 if b.takim == 0 else 9.0, 0.2, (i2 - 2) * 3.0)
+			b.hp_max *= 40.0 if b == oyuncu else 5.0
+			b.hp = b.hp_max
+	if Engine.has_meta("savas_film"):   # zemin: 2 m'lik dama deseni + 5 m'de bir sayi seridi, yurume mesafesi gorunsun
+		var im := Image.create(64, 64, false, Image.FORMAT_RGB8)
+		for x in 64:
+			for y in 64:
+				var a: bool = ((x / 32) + (y / 32)) % 2 == 0
+				im.set_pixel(x, y, Color(0.35, 0.62, 0.3) if a else Color(0.9, 0.85, 0.5))
+		var pl := MeshInstance3D.new()
+		var pm := PlaneMesh.new()
+		pm.size = Vector2(70, 36)
+		var zm := StandardMaterial3D.new()
+		zm.albedo_texture = ImageTexture.create_from_image(im)
+		zm.uv1_scale = Vector3(35, 18, 1)
+		zm.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+		pm.material = zm
+		pl.mesh = pm
+		add_child(pl)
+		pl.global_position = ORIJIN + Vector3(0, 0.02, 0)
 	_kamera_kur()
 	_hud_kur()
 	if not otopilot:
@@ -93,20 +126,24 @@ func _birim_yap(u: Dictionary, takim: int, renk: Color, poz: Vector3) -> Charact
 # Savaşın kendi ortamı: şehir haritasının sis/gökyüzü ayarı devralınmasın. Koyu akşam gökyüzü, hafif sis, sıcak ışık.
 func _ortam_yap() -> Environment:
 	var env := Environment.new()
+	var film := Engine.has_meta("savas_film")
 	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color(0.2, 0.2, 0.22)
+	env.background_color = Color(0.55, 0.72, 0.9) if film else Color(0.2, 0.2, 0.22)
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color(0.55, 0.52, 0.5)
 	env.ambient_light_energy = 0.8
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.ssao_enabled = false
-	env.fog_enabled = true
+	env.fog_enabled = not film
 	env.fog_light_color = Color(0.22, 0.2, 0.2)
 	env.fog_density = 0.0018
-	env.glow_enabled = true
+	env.glow_enabled = not film
 	env.glow_intensity = 0.6
 	env.adjustment_enabled = true
-	env.adjustment_saturation = 0.86
+	env.adjustment_saturation = 1.25 if film else 0.86
+	if film:
+		env.ambient_light_color = Color(0.9, 0.9, 0.95)
+		env.ambient_light_energy = 1.3
 	env.adjustment_contrast = 1.1
 	var gun := DirectionalLight3D.new()
 	gun.light_color = Color(1.0, 0.82, 0.6)
@@ -234,7 +271,7 @@ func iz_ciz(a: Vector3, b: Vector3) -> void:
 	mi.material_override = m
 	mi.top_level = true
 	add_child(mi)
-	get_tree().create_timer(0.06).timeout.connect(mi.queue_free)
+	get_tree().create_timer(0.18 if Engine.has_meta("savas_film") else 0.06).timeout.connect(mi.queue_free)
 
 func vurus_bildir() -> void:
 	_vurus_t = 0.15
@@ -267,7 +304,34 @@ func _menu_ac(ac: bool) -> void:
 	_menu.visible = ac
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if ac else Input.MOUSE_MODE_CAPTURED
 
-func _physics_process(_dt: float) -> void:
+# Video/test: oyuncuyu senaryoyla yürütür (--savas-demo). Girdi: [bitis_sn, x, z, kos, yaw_hizi]
+const DEMO := [[1.5, 0, 0, 0, 0.0], [5.0, 0, -1, 0, 0.0], [8.5, 0, -1, 1, 0.0], [10.0, 0, 0, 0, 0.0],
+	[14.0, 0, -1, 0, 0.5], [17.5, 1, 0, 0, 0.0], [20.0, -1, 0, 0, 0.0], [22.0, 0, 1, 0, 0.0], [26.0, 1, -1, 1, -0.4], [28.0, 0, 0, 0, 0.0]]
+var _demo_t := 0.0
+var _film_t := 0.0
+
+func _demo_adim(dt: float) -> void:
+	_demo_t += dt
+	var gir := [0, 0, 0, 0.0]
+	var var_ := false
+	for s in DEMO:
+		if _demo_t < s[0]:
+			gir = [s[1], s[2], s[3], s[4]]
+			var_ = true
+			break
+	if not var_:
+		get_tree().quit()
+		return
+	_yaw += gir[3] * dt
+	oyuncu.hp = oyuncu.hp_max
+	oyuncu.girdi_yon = Basis(Vector3.UP, _yaw) * Vector3(gir[0], 0, gir[1]).normalized()
+	oyuncu.kos = gir[2] == 1
+	oyuncu.bakis = _yaw
+
+func _physics_process(dt: float) -> void:
+	if Engine.has_meta("savas_demo") and not _bitis:
+		_demo_adim(dt)
+		return
 	if durakladi or _bitis or otopilot or oyuncu.olu:
 		return
 	var x := float(Input.is_key_pressed(KEY_D)) - float(Input.is_key_pressed(KEY_A))
@@ -291,11 +355,31 @@ func nisan_noktasi() -> Vector3:
 
 func _process(dt: float) -> void:
 	var hedef_poz: Vector3 = oyuncu.global_position
-	if oyuncu.olu:
+	if oyuncu.olu and not Engine.has_meta("savas_film"):
 		for x in birimler:
 			if x.takim == 0 and not x.olu:
 				hedef_poz = x.global_position
 				break
+	elif otopilot and Engine.has_meta("savas_film"):
+		var n := 0
+		hedef_poz = Vector3.ZERO
+		var xmin := 1e9
+		var xmax := -1e9
+		for x in birimler:
+			if not x.olu:
+				hedef_poz += x.global_position
+				xmin = minf(xmin, x.global_position.x)
+				xmax = maxf(xmax, x.global_position.x)
+				n += 1
+		hedef_poz /= maxf(n, 1)
+		_yaw = lerp_angle(_yaw, 0.0, 3.0 * dt)
+		_pitch = -0.14
+		_yay.collision_mask = 0
+		_yay.spring_length = lerpf(_yay.spring_length, clampf((xmax - xmin) * 0.5 + 3.0, 9.0, 16.0), 2.0 * dt)
+		_yay.position = Vector3.ZERO
+		_film_t += dt
+		if _film_t > 45.0:
+			get_tree().quit()
 	elif otopilot:
 		_yaw = lerp_angle(_yaw, oyuncu.bakis, 4.0 * dt)
 	_pivot.global_position = hedef_poz + Vector3(0, 1.6, 0)

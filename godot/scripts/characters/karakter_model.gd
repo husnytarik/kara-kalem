@@ -22,6 +22,8 @@ const ALIAS := {
 	"otur": ["sit", "otur"],
 }
 const DONGU := ["idle", "yuru", "kos", "comel", "konus", "otur"]   # sürekli döngü klipleri
+const KOK_YOL := "BC_GR/Skeleton3D:DEF-spine"
+const ROOT_EKSEN := Basis(Vector3(-1, 0, 0), Vector3(0, 0, 1), Vector3(0, 1, 0))   # kemik yereli (Y ileri, Z yukarı) -> model (-Z ileri, Y yukarı)
 const ANIM_KLASOR := "res://assets/characters/animations/"
 const YURU_HIZ := 1.3        # yürüme klibinin doğal yer hızı (m/s); klibi buna göre hızlandırır/yavaşlatır
 const KOS_HIZ := 2.75
@@ -30,7 +32,9 @@ const KOS_ESIK := 3.0
 
 var oynatici: AnimationPlayer
 var model: Node3D
-var yuz_donus := 0.0          # model +Z'ye bakıyorsa PI ver
+var kok_hareketi := false     # true: konumu animasyon sürer (kok_delta); kur'dan ÖNCE ayarla
+var silahli := false          # true: varsa "_shotgun" kliplerini (silah tutan duruşlar) tercih et
+var yuz_donus := PI           # BaseCharacter +Z'ye bakıyor; oyun -Z ileri kabul eder
 var _klip := {}               # genel ad -> gerçek klip adı
 var _ozel := ""               # oynayan özel (tek seferlik) klip
 var _simdi := ""
@@ -56,7 +60,11 @@ func kur(yol: String, boy: float = 1.8, ek_klasor: bool = true) -> bool:
 		oynatici.root_node = oynatici.get_path_to(model)
 	if ek_klasor:
 		_ek_animasyonlar(ps)
-	_kok_hareketi_sil()
+	if kok_hareketi:
+		oynatici.root_motion_track = NodePath(KOK_YOL)
+		oynatici.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_PHYSICS
+	else:
+		_kok_hareketi_sil()
 	_esle()
 	_silah = model.find_child("WP_*", true, false)
 	return true
@@ -124,19 +132,36 @@ func _esle() -> void:
 					break
 			if _klip.has(genel):
 				break
+		if silahli and _klip.has(genel):
+			var s: String = String(_klip[genel]).replace("_None", "_Shotgun")
+			if oynatici.has_animation(s):
+				_klip[genel] = s
 		if _klip.has(genel) and DONGU.has(genel):
 			oynatici.get_animation(_klip[genel]).loop_mode = Animation.LOOP_LINEAR
 
 # Klipler gövdeyi (DEF-spine) ileri doğru kaydırıyor (root motion); oyun konumu kendisi yönettiği için kayma bileşenini sabitler.
 func _kok_hareketi_sil() -> void:
+	var eski := oynatici.get_animation_library("")
+	var lib := AnimationLibrary.new()   # içe aktarılan kütüphane ve klipler örnekler arasında ORTAK: kopyasını değiştir
+	for ad in eski.get_animation_list():
+		lib.add_animation(ad, eski.get_animation(ad).duplicate())
+	oynatici.remove_animation_library("")
+	oynatici.add_animation_library("", lib)
 	for ad in oynatici.get_animation_list():
-		var a := oynatici.get_animation(ad)
+		var a: Animation = oynatici.get_animation(ad)
 		for i in a.get_track_count():
 			if a.track_get_type(i) == Animation.TYPE_POSITION_3D and String(a.track_get_path(i)).ends_with("DEF-spine"):
 				var k0: Vector3 = a.track_get_key_value(i, 0)
 				for j in a.track_get_key_count(i):
 					var v: Vector3 = a.track_get_key_value(i, j)
 					a.track_set_key_value(i, j, Vector3(v.x, k0.y, v.z))
+
+# Bu fizik karesinde animasyonun yürüttüğü yer değiştirme (dünya uzayı, model yönü dahil). Sadece kok_hareketi açıkken.
+func kok_delta() -> Vector3:
+	return _kok_donusum() * oynatici.get_root_motion_position()
+
+func _kok_donusum() -> Basis:
+	return model.global_transform.basis * ROOT_EKSEN
 
 func _oyna(ad: String, karisim: float, hiz: float = 1.0) -> void:
 	oynatici.play(ad, karisim, hiz)
@@ -167,19 +192,20 @@ func hareket(hiz: float) -> void:
 		_ozel = ""
 	var genel := "idle"
 	var oran := 1.0
+	var s := model.scale.x if kok_hareketi else 1.0   # kök hareketinde hızlar dünya birimi (model ölçeğiyle)
 	if hiz > KOS_ESIK and var_mi("kos"):
 		genel = "kos"
-		oran = hiz / KOS_HIZ
+		oran = hiz / (KOS_HIZ * s)
 	elif hiz > DUR_ESIK and var_mi("yuru"):
 		genel = "yuru"
-		oran = hiz / YURU_HIZ
+		oran = hiz / (YURU_HIZ * s)
 	var ad := _ad(genel)
 	if ad == "":
 		return
 	if ad != _simdi or not oynatici.is_playing():
 		_simdi = ad
 		_oyna(ad, 0.2)
-	oynatici.speed_scale = clampf(oran, 0.5, 2.5) if genel != "idle" else 1.0
+	oynatici.speed_scale = clampf(oran, 0.5, 1.8) if genel != "idle" else 1.0
 
 # Yüzü verilen yöne (dünya, xz) çevirir; -Z ileri kabul edilir.
 func bak(yon: Vector3, delta: float, hiz: float = 10.0) -> void:

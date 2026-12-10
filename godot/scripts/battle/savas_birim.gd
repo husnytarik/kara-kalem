@@ -41,6 +41,8 @@ var _strafe := 0.0
 var _sikis := 0.0
 var _kac := 1.0
 var _govde: Node3D
+var _km: Node3D              # animasyonlu model (kök hareketi); yoksa kapsül
+var RENK_A := 0.85 if Engine.has_meta("savas_film") else 0.55          # takım rengi modelin üstüne bu kadar karışır
 var _mat: StandardMaterial3D
 var _etiket: Label3D
 var _flas := 0.0
@@ -85,6 +87,18 @@ func kur(s: Node3D, v: Dictionary, poz: Vector3) -> void:
 	mi.mesh = cm
 	mi.position.y = 0.9
 	_govde.add_child(mi)
+	_km = load("res://scripts/characters/karakter_model.gd").new()
+	_km.kok_hareketi = true
+	_km.silahli = sd["menzil"] > 3.0
+	_govde.add_child(_km)
+	if _km.kur("res://assets/characters/base/BaseCharacter.glb", 1.8, false):
+		mi.visible = false
+		_km.model.find_children("*", "MeshInstance3D", true, false).map(func(m): m.material_overlay = _mat)
+		_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_mat.albedo_color = Color(renk, RENK_A)
+	else:
+		_km.queue_free()
+		_km = null
 	var silah_mesh := MeshInstance3D.new()
 	var bm := BoxMesh.new()
 	bm.size = Vector3(0.12, 0.14, 0.7 if sd["menzil"] > 5.0 else 0.35)
@@ -93,6 +107,7 @@ func kur(s: Node3D, v: Dictionary, poz: Vector3) -> void:
 	bm.material = sm
 	silah_mesh.mesh = bm
 	silah_mesh.position = Vector3(0.3, 1.2, -0.45)
+	silah_mesh.visible = _km == null
 	_govde.add_child(silah_mesh)
 	_etiket = Label3D.new()
 	_etiket.text = ad
@@ -138,16 +153,30 @@ func _physics_process(dt: float) -> void:
 	if _flas > 0.0:
 		_flas -= dt
 		if _flas <= 0.0:
-			_mat.albedo_color = renk
+			_mat.albedo_color = Color(renk, RENK_A) if _km != null else renk
 	if oyuncu_mu and not oto:
 		_hareket(girdi_yon, 7.5 if kos else 5.0, dt)
-		_govde.rotation.y = lerp_angle(_govde.rotation.y, bakis, 14.0 * dt)
+		_don(girdi_yon, 14.0 * dt)
 	else:
 		_ai(dt)
 
+# Modelli birimde yüz, yürürken gittiği yöne (animasyon ileri yürür), dururken nişan yönüne döner.
+func _don(yon: Vector3, k: float) -> void:
+	var hedef_aci := bakis
+	if _km != null and yon.length() > 0.1:
+		hedef_aci = atan2(-yon.x, -yon.z)
+	_govde.rotation.y = lerp_angle(_govde.rotation.y, hedef_aci, k)
+
 func _hareket(yon: Vector3, hiz: float, dt: float) -> void:
-	velocity.x = yon.x * hiz
-	velocity.z = yon.z * hiz
+	if _km != null:
+		var gidiyor := yon.length() > 0.1
+		_km.hareket(hiz * minf(yon.length(), 1.0) if gidiyor else 0.0)
+		var rm: Vector3 = _km.kok_delta() / maxf(dt, 0.0001) if gidiyor else Vector3.ZERO   # hızı animasyon belirler
+		velocity.x = rm.x
+		velocity.z = rm.z
+	else:
+		velocity.x = yon.x * hiz
+		velocity.z = yon.z * hiz
 	if is_on_floor():
 		velocity.y = 0.0
 	else:
@@ -197,7 +226,7 @@ func _ai(dt: float) -> void:
 			_kac = -_kac
 	_hareket(hareket, hiz_yuru, dt)
 	bakis = atan2(-yon.x, -yon.z)
-	_govde.rotation.y = lerp_angle(_govde.rotation.y, bakis, 12.0 * dt)
+	_don(hareket, 12.0 * dt)
 	if _gorus and d <= menzil:
 		_ates_ai(d)
 

@@ -172,6 +172,7 @@ var kirli := 0.0:
 		kirli = v
 # Gelir-gider defteri: her kasa hareketi etiketiyle buraya yazılır (kayıtla birlikte saklanır).
 var kasa_def: Dictionary = {"ay": {}, "son": []}
+var oda_mob: Dictionary = {}    # yazıhane mobilyası: yuva -> seçili model id (oda_mobilya.gd)
 var kal_et := "Diğer"
 var _kal_kapali := false
 var bolge := {}                       # id -> durum
@@ -1526,7 +1527,7 @@ func _saat() -> void:
 # ---------- kayıt / yükleme ----------
 func durum_al() -> Dictionary:
 	return {"t": t, "temiz": temiz, "kirli": kirli, "bolge": bolge, "ofke": ofke, "ittifak": ittifak, "adamlar": adamlar, "gorevler": gorevler,
-		"isy": isy, "arama": arama, "oyuncu_silah": oyuncu_silah, "defter": defter, "sayac": _sayac, "uyeler": uyeler, "uid": _uid, "pid": _pid, "ziyaret": ziyaret, "gozlem": gozlem, "muhbir": muhbir, "ajan_sogutma": ajan_sogutma, "profil": profil, "vardiya": vardiya, "kira_borc": kira_borc, "ev": _ev, "zf": zf, "son": son, "arac": arac, "mes": mes, "borc": borc, "akl": akl, "pol": pol, "gerg": gerg, "fk": fk, "yol": yol, "kis": kis, "pazar": pazar, "isler": isler, "kara": kara, "sil": sil, "yet": yet, "aile": aile, "un": un, "nuf": nuf, "kotu": kotu, "kaz": kaz, "hqb": hqb, "koz": koz, "mir": mir, "acilis": acilis, "gaz": gaz, "firsat": firsat, "kal": kasa_def}
+		"isy": isy, "arama": arama, "oyuncu_silah": oyuncu_silah, "defter": defter, "sayac": _sayac, "uyeler": uyeler, "uid": _uid, "pid": _pid, "ziyaret": ziyaret, "gozlem": gozlem, "muhbir": muhbir, "ajan_sogutma": ajan_sogutma, "profil": profil, "vardiya": vardiya, "kira_borc": kira_borc, "ev": _ev, "zf": zf, "son": son, "arac": arac, "mes": mes, "borc": borc, "akl": akl, "pol": pol, "gerg": gerg, "fk": fk, "yol": yol, "kis": kis, "pazar": pazar, "isler": isler, "kara": kara, "sil": sil, "yet": yet, "aile": aile, "un": un, "nuf": nuf, "kotu": kotu, "kaz": kaz, "hqb": hqb, "koz": koz, "mir": mir, "acilis": acilis, "gaz": gaz, "firsat": firsat, "kal": kasa_def, "om": oda_mob}
 
 func durum_yukle(d: Dictionary) -> void:
 	_kal_kapali = true
@@ -1584,6 +1585,7 @@ func durum_yukle(d: Dictionary) -> void:
 	kotu = d.get("kotu", kotu_k.yeni())
 	kaz = d.get("kaz", {})
 	kasa_def = d.get("kal", {"ay": {}, "son": []})
+	oda_mob = d.get("om", {})
 	_kal_kapali = false
 	firsat = d.get("firsat", firsat_k.yeni())
 	acilis = d.get("acilis", {"daire": true, "calisti": true})

@@ -788,6 +788,83 @@ func yetenek_ac() -> void:
 	_mod = "yetenek"
 	_yenile(true)
 
+func oda_ac() -> void:
+	if _mod == "oda":
+		kapat()
+		return
+	if oyun._ev < 0 or sokak.oyuncu.iceride != oyun._ev:
+		oyun.kayit("Yazıhaneyi düzenlemek için evinde olmalısın.", "info")
+		return
+	_mod = "oda"
+	_sonuc = ""
+	_yenile(true)
+
+# Yazıhane: mobilyayı parayla değiştir; üstte odanın canlı önizlemesi.
+# Odanın canlı önizlemesi: sağ panelin kaydırmasından bağımsız, solda ortada sabit durur.
+var _oda_kap: SubViewportContainer
+var _oda_vp: SubViewport
+
+func _oda_onizleme_kur() -> void:
+	if _oda_kap == null:
+		_oda_kap = SubViewportContainer.new()
+		_oda_kap.stretch = true
+		_oda_kap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_oda_kap.set_anchors_preset(Control.PRESET_FULL_RECT)
+		_oda_kap.offset_left = 60
+		_oda_kap.offset_right = -(PANEL_GENISLIK + 60)
+		_oda_kap.offset_top = 110
+		_oda_kap.offset_bottom = -220
+		_oda_vp = SubViewport.new()
+		_oda_vp.msaa_3d = Viewport.MSAA_4X
+		_oda_kap.add_child(_oda_vp)
+		add_child(_oda_kap)
+		var cer := Panel.new()   # pirinç çerçeve
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(0, 0, 0, 0)
+		sb.set_border_width_all(4)
+		sb.border_color = Color(0.62, 0.48, 0.22)
+		sb.set_corner_radius_all(4)
+		cer.add_theme_stylebox_override("panel", sb)
+		cer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		cer.set_anchors_preset(Control.PRESET_FULL_RECT)
+		_oda_kap.add_child(cer)
+	for c in _oda_vp.get_children():
+		c.queue_free()
+	var oda: Node3D = load("res://scripts/ui/calisma_odasi.gd").new()
+	_oda_vp.add_child(oda)
+	oda.kur(load("res://scripts/core/oda.gd").uret(oyun))
+	_oda_kap.visible = true
+
+func _oda_onizleme_gizle() -> void:
+	if _oda_kap != null:
+		_oda_kap.visible = false
+
+func _oda_paneli() -> void:
+	var OM := preload("res://scripts/core/oda_mobilya.gd")
+	_baslik(_ic, "Yazıhane", "Mobilyaları değiştir; oda ana menüde de böyle görünür.")
+	_btn(_ic, "← Eve dön", func(): _mod = "bina"; _hedef = oyun._ev; _yenile(true))
+	_oda_onizleme_kur()
+	if _sonuc != "":
+		_lbl(_ic, _sonuc, 15, RENK[_sonuc_tur] if RENK.has(_sonuc_tur) else Tema.YAZI)
+	for yuva in OM.YUVALAR:
+		_lbl(_ic, OM.YUVA_AD[yuva], 18, Tema.VURGU)
+		var secili: Dictionary = OM.secili(oyun.oda_mob, yuva)
+		for sec in OM.KATALOG[yuva]:
+			var s: Dictionary = sec
+			var y: String = yuva
+			var mevcut: bool = s["id"] == secili["id"]
+			var fiyat := int(s["fiyat"])
+			var yazi: String = s["ad"] + ("  (seçili)" if mevcut else "  (%s)" % ("ücretsiz" if fiyat == 0 else oyun.para(fiyat)))
+			_btn(_ic, yazi, func():
+				if oyun.harcama(float(fiyat), "temiz", "Yazıhane mobilyası"):
+					oyun.oda_mob[y] = s["id"]
+					_sonuc = "%s: %s." % [OM.YUVA_AD[y], s["ad"]]
+					_sonuc_tur = "good"
+				else:
+					_sonuc = "Yeterli temiz paran yok."
+					_sonuc_tur = "bad"
+				_yenile(true), mevcut)
+
 var _ailem_slot := -1
 
 func ailem_ac() -> void:
@@ -855,6 +932,7 @@ func kapat() -> void:
 		sokak.oyuncu.cik()   # paneli kapatmak = binadan çıkmak
 	_mod = ""
 	_sag.visible = false
+	_oda_onizleme_gizle()
 	sokak.harita_modu_ayarla(false)
 
 func _sonuc_goster(r: Dictionary, tamam_yazi: String = "Tamam.") -> void:
@@ -927,6 +1005,8 @@ func _imza() -> String:
 			return str([oyun.sil, oyun.sil_k.kusur("miyop"), oyun.kis.get("gozluk", false), oyun.temiz, oyun.kirli, _sonuc, _sil_acik, oyun.arac.get("tip", ""), oyun.t / 1440])
 		"yetenek":
 			return str([oyun.yet, _sonuc])
+		"oda":
+			return str([oyun.oda_mob, oyun.temiz, oyun.kirli, _sonuc])
 		"ailem":
 			return str([oyun.aile, _sonuc, _ailem_slot, oyun.t / 1440])
 		"kazanim":
@@ -955,6 +1035,8 @@ func _yenile(zorla: bool) -> void:
 	if not zorla and imza == _son_imza:
 		return
 	_son_imza = imza
+	if _mod != "oda":
+		_oda_onizleme_gizle()
 	for c in _ic.get_children():
 		c.queue_free()
 	_sag.visible = true
@@ -974,6 +1056,7 @@ func _yenile(zorla: bool) -> void:
 		"ben": _ben_paneli()
 		"silah": _silah_paneli()
 		"yetenek": _yetenek_paneli()
+		"oda": _oda_paneli()
 		"ailem": _ailem_paneli()
 		"nufuz": _nufuz_paneli()
 		"kasa": _kasa_paneli()
@@ -1077,6 +1160,7 @@ func _ic_bolumu(i: int) -> void:
 		_lbl(_ic, "Evin güvenli: kimse bulaşamaz. Dinlenirken zaman akar, ama borç ve kira beklemez.", 14, RENK["soluk"])
 		_btn(_ic, "1 saat bekle", func(): oyun.bekle_hizli(60); _yenile(true))
 		_btn(_ic, "Sabaha kadar uyu (07:00)", func(): oyun.uyu(); _yenile(true))
+		_btn(_ic, "Yazıhaneyi düzenle  (R)", oda_ac)
 		var gy: int = oyun.gaz_k.okunmamis()
 		_btn(_ic, "Gazeteyi oku" + ((" (%d yeni)" % gy) if gy > 0 else ""), func(): gazete_ac())
 	elif oyun.pazar_k.konak_mi(i):

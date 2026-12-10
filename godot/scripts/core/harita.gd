@@ -45,7 +45,7 @@ func _ready() -> void:
 	var modelli := Node3D.new()   # süs binalara 3D model (yakında), uzakta kutu
 	modelli.set_script(load("res://scripts/core/bina_model.gd"))
 	add_child(modelli)
-	modelli.kur(self, get_tree().get_nodes_in_group("bina").filter(func(b): return b.dolgu))
+	modelli.kur(self, get_tree().get_nodes_in_group("bina"))
 	set_meta("bina_model", modelli)
 	for n in get_tree().get_nodes_in_group("iskele"):
 		var m := n as MeshInstance3D

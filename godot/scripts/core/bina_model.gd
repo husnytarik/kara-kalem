@@ -8,7 +8,8 @@ const R_YAKIN := 110.0    # bu yarıçapta her zaman model
 const R_UZAK := 180.0     # görülen yer için üst sınır (sis kapalıyken de bu)
 const BLOK := ["BrickBuilding_4F", "CornerBuilding_Rounded", "Skyscraper_ArtDeco"]
 const OZEL := ["Church", "School", "CityHall", "FireStation", "PostOffice", "PublicLibrary", "TrainStation",
-	"PowerStation", "Hospital", "RadioTelephoneTower", "Barn", "GrainElevator", "Speakeasy", "GasStation", "Theater", "Bank"]
+	"PowerStation", "Hospital", "RadioTelephoneTower", "Barn", "GrainElevator", "Speakeasy", "GasStation", "Theater", "Bank",
+	"PoliceStation", "TelephoneExchange", "MasonicTemple", "Courthouse", "GothicTower", "StreetcarBarn", "WaterTower", "SavingsLoan", "OddFellowsLodge", "IceHouse"]
 
 var harita: Node3D
 var _modeller: Array = []   # {ad, boy: Vector3, orta: Vector3 (xz merkez, y taban), parcalar: [{mesh, xf}], blok, ozel}
@@ -38,10 +39,15 @@ func kur(h: Node3D, liste: Array) -> void:
 	_secim.resize(_binalar.size())
 
 func _modelleri_oku() -> void:
-	for f in DirAccess.get_files_at(KLASOR):
+	_klasoru_oku(KLASOR, "")
+	for d in DirAccess.get_directories_at(KLASOR):   # buildings/<bolge_id>/*.glb: o mahalleye özel bina seti
+		_klasoru_oku(KLASOR + d + "/", d)
+
+func _klasoru_oku(klasor: String, bolge: String) -> void:
+	for f in DirAccess.get_files_at(klasor):
 		if not f.ends_with(".glb"):
 			continue
-		var ps := load(KLASOR + f) as PackedScene
+		var ps := load(klasor + f) as PackedScene
 		if ps == null:
 			continue
 		var kok: Node = ps.instantiate()
@@ -57,7 +63,7 @@ func _modelleri_oku() -> void:
 		var b: AABB = box
 		var ad := f.get_basename()
 		var kisa := ad.substr(7) if ad.begins_with("Bld_") else ad
-		_modeller.append({"ad": ad, "boy": b.size, "orta": Vector3(b.get_center().x, b.position.y, b.get_center().z),
+		_modeller.append({"ad": ad, "bolge": bolge, "boy": b.size, "orta": Vector3(b.get_center().x, b.position.y, b.get_center().z),
 			"parcalar": parcalar, "blok": BLOK.has(ad), "ozel": OZEL.any(func(o): return kisa.contains(o))})
 
 func _topla(n: Node, xf: Transform3D, cikti: Array) -> void:
@@ -68,23 +74,56 @@ func _topla(n: Node, xf: Transform3D, cikti: Array) -> void:
 	for c in n.get_children():
 		_topla(c, xf, cikti)
 
+const TUR_BOLGE := {
+	1: ["flats", "southside", "pilsen", "bridgeport", "littleitaly", "chinatown", "stockyards"],   # 61-70 yoksul
+	2: ["downtown", "goldcoast", "hilltop"],                                                        # 71-80 büyük şehir
+	3: ["docks", "stockyards", "bridgeport", "eastside"],                                           # 81-90 endüstri
+}
+
+
+func _tur_no(ad: String) -> int:
+	var no := ad.substr(4, 2).to_int()
+	return 1 if no >= 61 and no <= 70 else (2 if no >= 71 and no <= 80 else (3 if no >= 81 and no <= 90 else 0))
+
+
+func _tur_uygun(ad: String, bolge: String) -> bool:
+	var tur := _tur_no(ad)
+	return tur == 0 or bolge in TUR_BOLGE[tur]
+
+
 func _yerlestir(n: Node3D) -> void:
 	var bw: float = n.boyut.x
 	var bd: float = n.boyut.z
 	var bh: float = n.boyut.y
 	var buyuk := bw > 60.0 and bd > 60.0
 	var aday: Array = []   # [skor, model, rot]
+	var bolge_var := _modeller.any(func(q): return q["bolge"] == String(n.bolge))   # mahallenin kendi seti varsa yalnız o
 	for i in _modeller.size():
 		var m: Dictionary = _modeller[i]
+		if String(m["bolge"]) != (String(n.bolge) if bolge_var else ""):
+			continue
 		if m["blok"] != buyuk:
 			continue
+		if not _tur_uygun(String(m["ad"]), String(n.bolge)):
+			continue
 		var boy: Vector3 = m["boy"]
-		for rot in 2:
+		var kisa: String = String(m["ad"]).substr(7).to_lower()
+		var ipucu := false
+		if not n.dolgu:   # işletme/özel bina: adı modelin türüne uyuyorsa tercih et
+			var an: String = String(n.ad).to_lower()
+			for kw in ["bank", "theater", "theatre", "church", "school", "hospital", "diner", "bakery", "drugstore", "hotel", "library", "post", "fire", "police", "speakeasy", "pool", "hardware", "general", "hall", "station", "factory", "warehouse", "garage", "market", "funeral", "ballroom", "court"]:
+				if an.contains(kw) and kisa.contains(kw):
+					ipucu = true
+		for rot in 1:   # model asla döndürülmez: cephe (+Z) parselin yola bakan yüzünde kalır
 			var mw := boy.z if rot == 1 else boy.x
 			var md := boy.x if rot == 1 else boy.z
 			var skor := absf(log(bw / mw)) + absf(log(bd / md)) + 0.8 * absf(log(bh / boy.y))
-			if m["ozel"]:
+			if m["ozel"] and not ipucu:
 				skor += 0.7
+			if ipucu:
+				skor -= 1.5
+			if _tur_no(String(m["ad"])) > 0:   # mahalleye özgü set: ortak havuza baskın
+				skor -= 2.5
 			aday.append([skor, i, rot])
 	if aday.is_empty():
 		return
