@@ -53,10 +53,10 @@ func _sil(ebv: Node3D, yaricap: float, yuk: float, poz: Vector3, m: Material, ro
 	ebv.add_child(mi)
 	return mi
 
-# Katalog modeli (assets/environment/furniture/<ad>.glb). boy: hedef genişlik/yükseklik ölçeği (çarpan).
+# Katalog modeli (assets/environment/furniture/katalog_v2/modeller/<tür>/<ad>.gltf). boy: hedef genişlik/yükseklik ölçeği (çarpan).
 func _model(ebv: Node3D, ad: String, poz: Vector3, rot_y: float = 0.0, olcek: Vector3 = Vector3.ONE) -> Node3D:
-	var yol := "res://assets/environment/furniture/%s.glb" % ad
-	if not ResourceLoader.exists(yol):
+	var yol := _model_yolu(ad)
+	if yol == "":
 		return null
 	var n: Node3D = (load(yol) as PackedScene).instantiate()
 	n.position = poz
@@ -64,6 +64,36 @@ func _model(ebv: Node3D, ad: String, poz: Vector3, rot_y: float = 0.0, olcek: Ve
 	n.scale = olcek
 	ebv.add_child(n)
 	return n
+
+const KATALOG_KLASOR := "res://assets/environment/furniture/katalog_v2/modeller/"
+const TURLER := ["masa", "oturma", "hali", "depolama", "dekor", "duvar", "masa_ustu", "aydinlatma", "oda"]
+
+func _model_yolu(ad: String) -> String:
+	for t in TURLER:
+		var yol := "%s%s/%s.gltf" % [KATALOG_KLASOR, t, ad]
+		if ResourceLoader.exists(yol):
+			return yol
+	return ""
+
+# Hazır oda modelindeki dokulu malzeme (parke, duvar kağıdı, lambri); kutulara dünya koordinatında döşenir.
+func _oda_malzemeleri() -> Dictionary:
+	var sonuc := {}
+	var yol := _model_yolu("Yazihane_Oda")
+	if yol == "":
+		return sonuc
+	var kok: Node = (load(yol) as PackedScene).instantiate()
+	for mi in kok.find_children("*", "MeshInstance3D", true, false):
+		var mesh: Mesh = (mi as MeshInstance3D).mesh
+		for i in mesh.get_surface_count():
+			var m := mesh.surface_get_material(i) as StandardMaterial3D
+			if m != null and not sonuc.has(m.resource_name):
+				var k: StandardMaterial3D = m.duplicate()
+				k.uv1_triplanar = true
+				k.uv1_world_triplanar = true
+				k.uv1_scale = Vector3.ONE * 0.6
+				sonuc[m.resource_name] = k
+	kok.free()
+	return sonuc
 
 # Katalogdan seçili mobilya (oyun içinde değiştirilebilir). poz: yuvanın taban konumu.
 func _mob(yuva: String, ebv: Node3D, poz: Vector3 = Vector3.ZERO, ek_olcek: Vector3 = Vector3.ONE) -> Node3D:
@@ -128,6 +158,11 @@ func _kabuk() -> void:
 	var duvar := _mat(_ozel.get("duvar", Color(0.30, 0.22, 0.17)), 0.95)
 	var lambri := _mat(Color(0.16, 0.10, 0.07), 0.6)
 	var zemin := _mat(Color(0.22, 0.13, 0.08), 0.45)
+	var doku := _oda_malzemeleri()
+	if doku.has("v2_plaster") and not _ozel.has("duvar"):
+		duvar = doku["v2_plaster"]
+	lambri = doku.get("v2_walnut", lambri)
+	zemin = doku.get("v2_floor1", zemin)
 	_kutu(self, Vector3(6.4, 0.1, 5.4), Vector3(0, -0.05, 0.2), zemin)
 	# arka duvar: pencere deliği (x 0.6..2.6, y 0.9..2.3)
 	_kutu(self, Vector3(3.6, 3.0, 0.1), Vector3(-1.2, 1.5, -2.45), duvar)

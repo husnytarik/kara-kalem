@@ -1,0 +1,70 @@
+{
+ "_not": "kontrol: polis_kulesi | isik | yok.  kaplama: asfalt | asfalt_tugla | kaldirim_tasi | toprak_kaldirim_tasi. tramvay: bu mahallenin ana caddelerinde ray olsun mu.",
+ "varsayilan": {
+  "kontrol": "polis_kulesi",
+  "kaplama": "asfalt",
+  "tramvay": false
+ },
+ "mahalle": {
+  "downtown": {
+   "kontrol": "isik",
+   "kaplama": "asfalt_tugla",
+   "tramvay": true
+  },
+  "goldcoast": {
+   "kontrol": "isik",
+   "kaplama": "asfalt",
+   "tramvay": false
+  },
+  "hilltop": {
+   "kontrol": "isik",
+   "kaplama": "asfalt",
+   "tramvay": false
+  },
+  "eastside": {
+   "kontrol": "isik",
+   "kaplama": "asfalt_tugla",
+   "tramvay": true
+  },
+  "southside": {
+   "kontrol": "polis_kulesi",
+   "kaplama": "toprak_kaldirim_tasi",
+   "tramvay": true
+  },
+  "flats": {
+   "kontrol": "polis_kulesi",
+   "kaplama": "toprak_kaldirim_tasi",
+   "tramvay": false
+  },
+  "docks": {
+   "kontrol": "polis_kulesi",
+   "kaplama": "kaldirim_tasi",
+   "tramvay": false
+  },
+  "littleitaly": {
+   "kontrol": "polis_kulesi",
+   "kaplama": "asfalt_tugla",
+   "tramvay": false
+  },
+  "chinatown": {
+   "kontrol": "polis_kulesi",
+   "kaplama": "asfalt_tugla",
+   "tramvay": false
+  },
+  "pilsen": {
+   "kontrol": "polis_kulesi",
+   "kaplama": "toprak_kaldirim_tasi",
+   "tramvay": false
+  },
+  "bridgeport": {
+   "kontrol": "polis_kulesi",
+   "kaplama": "toprak_kaldirim_tasi",
+   "tramvay": false
+  },
+  "stockyards": {
+   "kontrol": "polis_kulesi",
+   "kaplama": "kaldirim_tasi",
+   "tramvay": false
+  }
+ }
+}

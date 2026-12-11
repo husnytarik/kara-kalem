@@ -170,10 +170,32 @@ Bugünkü şerit mesh'i temel olarak iyi; eklenecekler:
 
 Tahmini büyüklük: 1–3 orta, 4–6 büyük. Her aşama oynanabilir bırakılabilir (eski sistem yedekte kalır).
 
-## 6. Senden gereken kararlar
-1. **Zaman çizelgesi:** Oyun 1920 başlıyor. Işıklar tarihi gibi mi gelsin (1924+), yoksa en baştan ışıklı mı kalsın (oynanış kolaylığı)? Ben tarihi sürümü öneriyorum; polis kulesi başlangıç kontrolü.
-2. **Yaya serbestliği:** Oyuncu kaldırımda mı kalsın, yoksa "her yerden geçebil" olsun mu? Öneri: serbest, ama yola çıkınca araba çarpma riski/polis ceza olayı.
-3. **Araçlar oyuncuya çarpar mı?** (Öneri: evet, hafif yaralanma + olay.)
-4. **Tramvay/yüksek hat** ilk sürümde olsun mu? Chicago hissi için güçlü, ama modeli ağır.
-5. **Mahalle kaplaması:** zengin/orta/yoksul/liman için farklı yol dokusu uygun mu?
-6. Antik dönem: yol motorunun "kaldırımsız, toprak yol" modunu şimdiden destekleyelim mi? (Öneri: evet, grafik opsiyonel alanlarla.)
+## 6. Kararlar (kesinleşti)
+1. **Trafik kontrolü mahalleye göre:** Zaman çizelgesi yok. Bazı mahallelerde polis kulesi, bazılarında trafik ışığı olur (mahalle başına dönem paketi/ayar alanı).
+2. **Yayalar:** Kaldırımdan yürür, ama yoldan da geçebilir (kısıt yok).
+3. **Çarpışma yok:** Araç-yaya çarpma riski, yaralanma, çarpışma yok. Karakterler zaten ikon olarak görünür.
+4. **Tramvay var:** İlk etapta dekor; istenirse gerçek ulaşım olarak genişletilebilir (grafikte hat altyapısı hazır tutulur).
+5. **Yol dokusu mahalleye göre değişir** (zengin/orta/yoksul/liman vb.).
+6. **Antik dönem:** Yol motoru kaldırımsız toprak yol modunu şimdiden destekler (grafikte opsiyonel alanlar).
+
+Sonraki adım: Aşama 1 (yol grafiği üretici + doğrulayıcı).
+
+## 7. Aşama 1 durumu (yapıldı)
+- Üretici: [yol_grafi_uret.py](godot/tools/yol_grafi_uret.py) → `data/yol_grafi.json` (düğüm, kenar, kavşak kontrolü, yaklaşma açıları). `python tools/yol_grafi_uret.py --png onizleme.png` ile doğrulama raporu + önizleme.
+- Mahalle ayarı (kontrol türü / kaplama / tramvay): `data/yol_mahalle.json`, elle düzenlenir.
+- Sonuç: 156 çizgi → 662 düğüm, 1190 kenar; 3 bileşen (ana ağ 658 düğüm, 2 küçük kopuk parça). Bilinen uyarılar: yan yana binişik çizgilerden 99 çoklu kenar, 5 yakın düğüm çifti (Aşama 2'den önce yol_ag.json temizliği).
+- Kapı bağlantıları ve yaya kenarları Aşama 2'de.
+
+## 8. Aşama 2 durumu (yapıldı — yaya navigasyonu)
+- [harita.gd](godot/scripts/core/harita.gd) `_yaya_agirlik()`: `yol_grafi.json` kenarlarından her hücre için bant çıkarılır (kaldırım 1.0, yol ortası 1.6, yol dışı 3.0). A* ızgarası bu ağırlıklarla çalışır → oyuncu, gruplar, adamlar (hepsi `yol_bul` kullanıyor) kaldırımı tercih eder, yoldan da karşıya geçebilir, bina aralarındaki dar boşluklara sapmaz.
+- Doğrulama: `--yoltest` (60 rastgele bina çifti): yolun yol-dışında geçen kısmı %14.3 → %2.8 (kalan: kapıya son yaklaşma), toplam mesafe +%4, yol bulunamayan 0/60.
+- Son kapı yaklaşması hâlâ 1 m ızgara (`kapi_nokta`).
+
+## 9. Aşama 3 durumu (kısmen — kavşak kontrolü)
+- [trafik.gd](godot/scripts/core/trafik.gd): her kavşak `yol_grafi.json` düğümünden kontrol türünü alır (`_kontrol_ata`). `isik` = 3 renkli ışık (eski davranış), `polis_kulesi` = ışık başlığı yok, 20 sn döngüde polis eksen çevirir (1 sn herkes bekler) + köşede lacivert kabin (geçici kutu model), `yok` = serbest geçiş. Araç ve yaya aynı `one_bak` üzerinden bu kurala uyar. Dağılım: 146 ışık, 382 polis kulesi, 6 serbest.
+- Henüz yapılmadı: şerit grafiği, IDM takip modeli, kavşakta dönüş yayları (araçlar hâlâ çizgi üzerinde ilerliyor).
+
+### Aşama 3 tamamlayıcı (yapıldı)
+- [yayalar.gd](godot/scripts/core/yayalar.gd): araçlar IDM takip modeliyle (öndeki aynı şerit/yön araç + kırmızı/sarı/polis durma çizgisi) yumuşak hızlanıp yavaşlıyor; kavşakta dönüş kuadratik Bezier yayıyla yapılıyor (ters yöne dönüşte eski kayma); üst üste doğma engellendi.
+- Ölçüm (40 sn simülasyon): aynı şeritteki iki aracın en yakın merkez mesafesi 0.6 m → 3.0 m. Çarpışma yok kararı gereği araçlar birbirine fizik uygulamaz.
+- Ayrı "şerit grafiği" yapılmadı: araçlar zaten çizgiye şerit ofsetiyle oturuyor, takip/dönüş için gerekmedi. İleride tek yön / çok şerit gerekirse eklenir.

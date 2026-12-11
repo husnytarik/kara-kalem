@@ -1,9 +1,9 @@
 extends Node3D
-# Süs binalara gerçek 3D model (assets/environment/buildings/*.glb). Kutuya en uygun model seçilir
+# Süs binalara gerçek 3D model (assets/environment/buildings_v2/modeller/*.gltf, ortak dokular ../textures). Kutuya en uygun model seçilir
 # (oran + yükseklik), kutunun ölçüsüne ölçeklenir. Her modelin her parçası için tek MultiMesh çizilir;
 # yalnızca karakterin yakınındaki ya da görülen binalar modelli çizilir, uzaktakiler kutu kalır.
 
-const KLASOR := "res://assets/environment/buildings/"
+const KLASOR := "res://assets/environment/buildings_v2/modeller/"
 const R_YAKIN := 110.0    # bu yarıçapta her zaman model
 const R_UZAK := 180.0     # görülen yer için üst sınır (sis kapalıyken de bu)
 const BLOK := ["BrickBuilding_4F", "CornerBuilding_Rounded", "Skyscraper_ArtDeco"]
@@ -14,7 +14,8 @@ const OZEL := ["Church", "School", "CityHall", "FireStation", "PostOffice", "Pub
 var harita: Node3D
 var _modeller: Array = []   # {ad, boy: Vector3, orta: Vector3 (xz merkez, y taban), parcalar: [{mesh, xf}], blok, ozel}
 var _binalar: Array = []    # {n, p, model, rot, xf: Transform3D (bina+ölçek+yerleşim)}
-var _mmler: Array = []      # {mm, mi, model, parca}
+var _mmler: Array = []      # model sırasına göre: o modelin parça MultiMesh'leri
+var _ornek: Array = []      # model sırasına göre: o modeli kullanan binaların sıraları
 var _secim := PackedByteArray()
 
 func kur(h: Node3D, liste: Array) -> void:
@@ -24,28 +25,36 @@ func kur(h: Node3D, liste: Array) -> void:
 		return
 	for n in liste:
 		_yerlestir(n)
+	_ornek.resize(_modeller.size())
+	for i in _modeller.size():
+		_ornek[i] = []
+	for k in _binalar.size():
+		_ornek[_binalar[k]["model"]].append(k)
 	for mi_i in _modeller.size():
-		var m: Dictionary = _modeller[mi_i]
-		for pi in (m["parcalar"] as Array).size():
-			var mm := MultiMesh.new()
-			mm.transform_format = MultiMesh.TRANSFORM_3D
-			mm.mesh = m["parcalar"][pi]["mesh"]
-			mm.instance_count = _binalar.size()   # üst sınır; visible_instance_count ile kırpılır
-			mm.visible_instance_count = 0
-			var mi := MultiMeshInstance3D.new()
-			mi.multimesh = mm
-			add_child(mi)
-			_mmler.append({"mm": mm, "model": mi_i, "parca": pi})
+		var mmler: Array = []
+		if not _ornek[mi_i].is_empty():
+			for parca in _modeller[mi_i]["parcalar"]:
+				var mm := MultiMesh.new()
+				mm.transform_format = MultiMesh.TRANSFORM_3D
+				mm.mesh = parca["mesh"]
+				mm.instance_count = _ornek[mi_i].size()   # yalnızca bu modeli kullanan bina kadar
+				mm.visible_instance_count = 0
+				var mi := MultiMeshInstance3D.new()
+				mi.multimesh = mm
+				add_child(mi)
+				mmler.append(mm)
+		_mmler.append(mmler)
 	_secim.resize(_binalar.size())
 
 func _modelleri_oku() -> void:
 	_klasoru_oku(KLASOR, "")
-	for d in DirAccess.get_directories_at(KLASOR):   # buildings/<bolge_id>/*.glb: o mahalleye özel bina seti
-		_klasoru_oku(KLASOR + d + "/", d)
+	for d in ResourceLoader.list_directory(KLASOR):   # modeller/<bolge_id>/*.gltf: o mahalleye özel bina seti
+		if d.ends_with("/"):
+			_klasoru_oku(KLASOR + d, d.trim_suffix("/"))
 
 func _klasoru_oku(klasor: String, bolge: String) -> void:
-	for f in DirAccess.get_files_at(klasor):
-		if not f.ends_with(".glb"):
+	for f in ResourceLoader.list_directory(klasor):   # dışa aktarılan oyunda da asıl adları verir
+		if not f.ends_with(".gltf") or f.begins_with("StreetProps"):
 			continue
 		var ps := load(klasor + f) as PackedScene
 		if ps == null:
@@ -143,30 +152,34 @@ func _yerlestir(n: Node3D) -> void:
 	_binalar.append({"n": n, "p": n.global_position, "model": sec[1], "xf": n.global_transform * duz})
 
 # gorur: Callable(Vector3, yakin_yaricap) -> bool (gorus.cizilir)
-func guncelle(oyuncu: Vector3, gorur: Callable) -> void:
+func guncelle(odak: Vector3, gorur: Callable, uzak: float = R_UZAK) -> void:
 	if _binalar.is_empty():
 		return
 	var yeni := PackedByteArray()
 	yeni.resize(_binalar.size())
 	for k in _binalar.size():
 		var p: Vector3 = _binalar[k]["p"]
-		var d2 := Vector2(p.x - oyuncu.x, p.z - oyuncu.z).length_squared()
-		yeni[k] = 1 if d2 < R_UZAK * R_UZAK and gorur.call(p, R_YAKIN) else 0
+		var d2 := Vector2(p.x - odak.x, p.z - odak.z).length_squared()
+		yeni[k] = 1 if d2 < uzak * uzak and gorur.call(p, R_YAKIN) else 0
 	if yeni == _secim:
 		return
 	var eski := _secim
 	_secim = yeni
-	for k in _binalar.size():   # kutuyu yalnızca değişenlerde aç/kapat
+	var degisen := {}   # yalnızca görünürlüğü değişen binaların modelleri yeniden yazılır
+	for k in _binalar.size():
 		if yeni[k] != eski[k]:
-			var kutu = _binalar[k]["n"]._kutu
+			degisen[_binalar[k]["model"]] = true
+			var kutu = _binalar[k]["n"]._kutu   # kutuyu yalnızca değişenlerde aç/kapat
 			if kutu != null:
 				(kutu as MeshInstance3D).visible = yeni[k] == 0
-	for e in _mmler:
-		var mm: MultiMesh = e["mm"]
-		var parca: Transform3D = _modeller[e["model"]]["parcalar"][e["parca"]]["xf"]
-		var say := 0
-		for k in _binalar.size():
-			if yeni[k] == 1 and _binalar[k]["model"] == e["model"]:
-				mm.set_instance_transform(say, (_binalar[k]["xf"] as Transform3D) * parca)
-				say += 1
-		mm.visible_instance_count = say
+	for model in degisen:
+		var parcalar: Array = _modeller[model]["parcalar"]
+		for pi in parcalar.size():
+			var mm: MultiMesh = _mmler[model][pi]
+			var parca: Transform3D = parcalar[pi]["xf"]
+			var say := 0
+			for k in _ornek[model]:
+				if yeni[k] == 1:
+					mm.set_instance_transform(say, (_binalar[k]["xf"] as Transform3D) * parca)
+					say += 1
+			mm.visible_instance_count = say

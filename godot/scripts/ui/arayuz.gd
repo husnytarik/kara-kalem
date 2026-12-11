@@ -799,6 +799,98 @@ func oda_ac() -> void:
 	_sonuc = ""
 	_yenile(true)
 
+func giysi_ac() -> void:
+	if _mod == "giysi":
+		kapat()
+		return
+	if oyun._ev < 0 or sokak.oyuncu.iceride != oyun._ev:
+		oyun.kayit("Kıyafet değiştirmek için evinde olmalısın.", "info")
+		return
+	_mod = "giysi"
+	_sonuc = ""
+	_yenile(true)
+
+# Gardırop: solda sabit duran, ağır ağır dönen karakter; sağda seçenekler.
+var _giysi_kap: SubViewportContainer
+var _giysi_km: Node3D
+
+func _giysi_onizleme_kur() -> void:
+	if _giysi_kap == null:
+		_giysi_kap = SubViewportContainer.new()
+		_giysi_kap.stretch = true
+		_giysi_kap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_giysi_kap.set_anchors_preset(Control.PRESET_FULL_RECT)
+		_giysi_kap.offset_left = 60
+		_giysi_kap.offset_right = -(PANEL_GENISLIK + 60)
+		_giysi_kap.offset_top = 110
+		_giysi_kap.offset_bottom = -220
+		var vp := SubViewport.new()
+		vp.own_world_3d = true
+		vp.msaa_3d = Viewport.MSAA_4X
+		_giysi_kap.add_child(vp)
+		add_child(_giysi_kap)
+		var ce := WorldEnvironment.new()
+		var env := Environment.new()
+		env.background_mode = Environment.BG_COLOR
+		env.background_color = Color(0.20, 0.15, 0.11)
+		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+		env.ambient_light_color = Color(0.85, 0.78, 0.68)
+		env.ambient_light_energy = 0.55
+		ce.environment = env
+		vp.add_child(ce)
+		for isik in [[Vector3(-35, 30, 0), 1.3], [Vector3(-20, -120, 0), 0.6], [Vector3(-25, 165, 0), 0.5]]:
+			var dl := DirectionalLight3D.new()
+			dl.rotation_degrees = isik[0]
+			dl.light_energy = isik[1]
+			vp.add_child(dl)
+		var kam := Camera3D.new()
+		kam.fov = 32.0
+		kam.position = Vector3(0, 1.36, 4.5)
+		vp.add_child(kam)
+		_giysi_km = load("res://scripts/characters/karakter_model.gd").new()
+		vp.add_child(_giysi_km)
+		_giysi_km.kur("res://assets/characters/base/BaseCharacter.glb", 1.8)
+		_giysi_km.hareket(0.0)
+		_giysi_km.rotation.y = PI
+		var cer := Panel.new()   # pirinç çerçeve
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(0, 0, 0, 0)
+		sb.set_border_width_all(4)
+		sb.border_color = Color(0.62, 0.48, 0.22)
+		sb.set_corner_radius_all(4)
+		cer.add_theme_stylebox_override("panel", sb)
+		cer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		cer.set_anchors_preset(Control.PRESET_FULL_RECT)
+		_giysi_kap.add_child(cer)
+	preload("res://scripts/core/kiyafet.gd").uygula(_giysi_km.model, oyun.giysi)
+	_giysi_kap.visible = true
+
+func _giysi_paneli() -> void:
+	var K := preload("res://scripts/core/kiyafet.gd")
+	_baslik(_ic, "Gardırop", "Ne giyersen haritada da onunla gezersin.")
+	_btn(_ic, "← Eve dön", func(): _mod = "bina"; _hedef = oyun._ev; _yenile(true))
+	_giysi_onizleme_kur()
+	if _sonuc != "":
+		_lbl(_ic, _sonuc, 15, RENK[_sonuc_tur] if RENK.has(_sonuc_tur) else Tema.YAZI)
+	for yuva in K.YUVALAR:
+		_lbl(_ic, K.YUVA_AD[yuva], 18, Tema.VURGU)
+		var secili: Dictionary = K.secili(oyun.giysi, yuva)
+		for sec in K.KATALOG[yuva]:
+			var s: Dictionary = sec
+			var y: String = yuva
+			var mevcut: bool = s["id"] == secili["id"]
+			var fiyat := int(s["fiyat"])
+			var yazi: String = s["ad"] + ("  (üstünde)" if mevcut else "  (%s)" % ("ücretsiz" if fiyat == 0 else oyun.para(fiyat)))
+			_btn(_ic, yazi, func():
+				if oyun.harcama(float(fiyat), "temiz", "Kıyafet"):
+					oyun.giysi[y] = s["id"]
+					_sonuc = "%s: %s." % [K.YUVA_AD[y], s["ad"]]
+					_sonuc_tur = "good"
+				else:
+					_sonuc = "Yeterli temiz paran yok."
+					_sonuc_tur = "bad"
+				_yenile(true), mevcut)
+
 # Yazıhane: mobilyayı parayla değiştir; üstte odanın canlı önizlemesi.
 # Odanın canlı önizlemesi: sağ panelin kaydırmasından bağımsız, solda ortada sabit durur.
 var _oda_kap: SubViewportContainer
@@ -836,6 +928,8 @@ func _oda_onizleme_kur() -> void:
 	_oda_kap.visible = true
 
 func _oda_onizleme_gizle() -> void:
+	if _giysi_kap != null and _mod != "giysi":
+		_giysi_kap.visible = false
 	if _oda_kap != null:
 		_oda_kap.visible = false
 
@@ -942,6 +1036,8 @@ func _sonuc_goster(r: Dictionary, tamam_yazi: String = "Tamam.") -> void:
 
 # ---------- döngü ----------
 func _process(_d: float) -> void:
+	if _giysi_kap != null and _giysi_kap.visible:
+		_giysi_km.rotation.y = PI + sin(Time.get_ticks_msec() * 0.0006) * 0.8
 	var d: Dictionary = oyun.tarih()
 	_tarih.text = oyun.tarih_yazi().to_upper()
 	_konum.text = "⚑ %s  ·  %s" % [sokak._etiket.text, oyun.mevsim()]
@@ -1005,6 +1101,8 @@ func _imza() -> String:
 			return str([oyun.sil, oyun.sil_k.kusur("miyop"), oyun.kis.get("gozluk", false), oyun.temiz, oyun.kirli, _sonuc, _sil_acik, oyun.arac.get("tip", ""), oyun.t / 1440])
 		"yetenek":
 			return str([oyun.yet, _sonuc])
+		"giysi":
+			return str([oyun.giysi, oyun.temiz, _sonuc])
 		"oda":
 			return str([oyun.oda_mob, oyun.temiz, oyun.kirli, _sonuc])
 		"ailem":
@@ -1037,6 +1135,8 @@ func _yenile(zorla: bool) -> void:
 	_son_imza = imza
 	if _mod != "oda":
 		_oda_onizleme_gizle()
+	elif _giysi_kap != null:
+		_giysi_kap.visible = false
 	for c in _ic.get_children():
 		c.queue_free()
 	_sag.visible = true
@@ -1057,6 +1157,7 @@ func _yenile(zorla: bool) -> void:
 		"silah": _silah_paneli()
 		"yetenek": _yetenek_paneli()
 		"oda": _oda_paneli()
+		"giysi": _giysi_paneli()
 		"ailem": _ailem_paneli()
 		"nufuz": _nufuz_paneli()
 		"kasa": _kasa_paneli()
@@ -1161,6 +1262,7 @@ func _ic_bolumu(i: int) -> void:
 		_btn(_ic, "1 saat bekle", func(): oyun.bekle_hizli(60); _yenile(true))
 		_btn(_ic, "Sabaha kadar uyu (07:00)", func(): oyun.uyu(); _yenile(true))
 		_btn(_ic, "Yazıhaneyi düzenle  (R)", oda_ac)
+		_btn(_ic, "Gardırobu aç", giysi_ac)
 		var gy: int = oyun.gaz_k.okunmamis()
 		_btn(_ic, "Gazeteyi oku" + ((" (%d yeni)" % gy) if gy > 0 else ""), func(): gazete_ac())
 	elif oyun.pazar_k.konak_mi(i):

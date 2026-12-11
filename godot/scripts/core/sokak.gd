@@ -273,6 +273,9 @@ func _ready() -> void:
 			print("baskin sonrasi arama ", oyun.arama, " kurulu ", oyun.pol["kurulu"])
 			print(oyun.polis.rusvet(300.0)["msg"])
 			arayuz.polis_ac()
+		elif a == "--yoltest":
+			harita.yaya_test(60)
+			get_tree().quit()
 		elif a.begins_with("--ekran="):
 			_ekran_cek(a.substr(8))
 		elif a == "--kart-testi":
@@ -831,7 +834,9 @@ func _isik_guncelle() -> void:
 	if gorus == null or not harita.has_meta("dekor"):
 		return
 	var gece: float = clampf((0.8 - float(_gunes.light_energy)) / 0.55, 0.0, 1.0)
-	gorus.karanlik_ayarla(oyuncu.global_position, 0.0 if _harita_modu else 1.0, gece)
+	var sinemada: bool = not kamera.sinema.is_empty()
+	gorus.karanlik_ayarla(oyuncu.global_position, 0.0 if _harita_modu or sinemada else 1.0, gece)
+	harita.get_meta("dekor").kirp(gorus.cizilir, gorus.R_OYUNCU, gorus.R_DEKOR, gece > 0.01)   # kendi içinde karelere yayılır
 	var simdi := Time.get_ticks_msec()   # gerçek süre: oyun duraklasa da güncellenir
 	if simdi - _isik_son < 330:
 		return
@@ -839,8 +844,8 @@ func _isik_guncelle() -> void:
 	if not harita.has_meta("isik_gorur"):
 		harita.set_meta("isik_gorur", gorus.isik_yanar)
 	if harita.has_meta("bina_model"):
-		harita.get_meta("bina_model").guncelle(oyuncu.global_position, gorus.cizilir)
-	harita.get_meta("dekor").kirp(gorus.cizilir, gorus.R_OYUNCU, gorus.R_DEKOR, gece > 0.01)
+		# mesafe kameranın baktığı yerden: sinematik ve kaydırılan kamera karakterden uzakta olabilir
+		harita.get_meta("bina_model").guncelle(kamera.global_position, gorus.cizilir, 420.0 if sinemada else 180.0)
 
 func _process(delta: float) -> void:
 	_isik_guncelle()
@@ -1514,6 +1519,12 @@ func _ekran_cek(arg: String) -> void:
 				oyun.oda_mob[kv[0]] = kv[1]
 			oyuncu.gir(oyun._ev)
 			arayuz.oda_ac()
+		elif p[1] == "giysi":   # --ekran=x.png,giysi,sapka=kasket
+			for i in range(2, p.size()):
+				var kv := p[i].split("=")
+				oyun.giysi[kv[0]] = kv[1]
+			oyuncu.gir(oyun._ev)
+			arayuz.giysi_ac()
 		elif p[1] == "adam":
 			oyun.adamlar.append({"id": 91, "ad": "Joe Moretti", "yumruk": 70, "bicak": 55, "zeka": 60, "gorev": "", "silah": "bicak", "sadakat": 75})
 			arayuz.adamlar_ac()

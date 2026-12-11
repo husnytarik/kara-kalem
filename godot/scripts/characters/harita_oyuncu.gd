@@ -11,6 +11,7 @@ const BOY := 5.0                     # haritada yukarıdan görünür olsun diye
 var _cizgi: MeshInstance3D
 var _im := ImmediateMesh.new()
 var _isaret: MeshInstance3D
+var _giysi_iz := 0                   # üstündeki kıyafetin izi (oyun.giysi değişince yeniden giydirilir)
 
 func _ready() -> void:
 	_govde = Node3D.new()
@@ -116,6 +117,9 @@ func _process(delta: float) -> void:
 	if oyun != null and kalan >= 0.0:
 		oyun.arac_k.adim(global_position.distance_to(once))
 	global_position.y = harita.yuk(global_position.x, global_position.z)   # araziyi izle
+	if _model != null and oyun != null and oyun.giysi.hash() != _giysi_iz:
+		_giysi_iz = oyun.giysi.hash()
+		preload("res://scripts/core/kiyafet.gd").uygula(_model.model, oyun.giysi)
 	if _model != null:
 		_model.hareket(global_position.distance_to(once) / maxf(delta, 0.0001) / (BOY / 1.8))
 	_isaret.visible = _yol.size() > 0

@@ -25,6 +25,7 @@ var oyun: Node
 var oyuncu: Node3D
 var liste: Array[Dictionary] = []
 var rng := RandomNumberGenerator.new()
+var _istek_no := 0
 var _sayac := 0
 var takip_id := 0          # oyuncunun kovaladığı grup
 var _esitle_sure := 0.0
@@ -91,7 +92,7 @@ func hq_yenile() -> void:
 			var f: String = g["nobet"]
 			g["ev"] = oyun.hqb[f]
 			g["pos"] = (_hq[f] as Vector3) + Vector3(cos(TAU * sayac[f] / 3.0), 0, sin(TAU * sayac[f] / 3.0)) * 22.0
-			g["yol"] = PackedVector3Array()
+			_dur(g)
 			sayac[f] += 1
 
 # Karargâh nöbetçileri: kalabalık, karargâhın çevresinde dolaşır, bölgeye giren herkesin üstüne gelir.
@@ -117,7 +118,7 @@ func _bekci_plan(g: Dictionary) -> void:
 	if not gece_mi():
 		if not g["evde"]:
 			g["evde"] = true
-			g["yol"] = PackedVector3Array()
+			_dur(g)
 			g["mod"] = ""
 			dn.visible = false
 		return
@@ -141,7 +142,7 @@ func _meydan_plan(g: Dictionary) -> void:
 	if not oyun.gaz_k.kalabalik_var():
 		if not g["evde"]:
 			g["evde"] = true
-			g["yol"] = PackedVector3Array()
+			_dur(g)
 			g["mod"] = ""
 			dn.visible = false
 		return
@@ -186,7 +187,7 @@ func _sakin_plan(g: Dictionary) -> void:
 		if not g["evde"]:
 			g["evde"] = true
 			g["yer"] = ""
-			g["yol"] = PackedVector3Array()
+			_dur(g)
 			dn.visible = false
 		g["sakin_durum"] = "Evinde"
 		return
@@ -205,7 +206,7 @@ func _sakin_plan(g: Dictionary) -> void:
 		var hedef := _sakin_hedef(g, a["yer"])
 		if (g["pos"] as Vector3).distance_to(oyuncu.global_position) > 140.0 and hedef.distance_to(oyuncu.global_position) > 140.0:
 			g["pos"] = hedef   # kimse görmüyorsa ışınlan (zaman atlamaları / uzaktan)
-			g["yol"] = PackedVector3Array()
+			_dur(g)
 		else:
 			_git(g, hedef)
 		g["sakin_durum"] = "Mahallede dolaşıyor" if a["yer"] == "*" else "Şurada: %s" % a["yer"]
@@ -463,7 +464,7 @@ func _npc_catisma(a: Dictionary, b: Dictionary) -> void:
 		kazan["kisi"] = maxi(1, kazan["kisi"] - 1)
 	for g in [a, b]:
 		g["bekle"] = 3.0
-		g["yol"] = PackedVector3Array()
+		_dur(g)
 		g["durum"] = "Çatışıyor"
 	oyun.gerginlik.ekle(a["fak"], b["fak"], 1.2, "sokak çatışması")
 	var cm := "%s ve %s adamları çatıştı: %s üstün geldi." % [oyun.hakim_ad(a["fak"]), oyun.hakim_ad(b["fak"]), oyun.hakim_ad(kazan["fak"])]
@@ -475,7 +476,7 @@ func _npc_catisma(a: Dictionary, b: Dictionary) -> void:
 func _polis_baskin(pl: Dictionary, r: Dictionary) -> void:
 	r["kisi"] = maxi(1, r["kisi"] - 1)
 	r["bekle"] = 3.0
-	r["yol"] = PackedVector3Array()
+	_dur(r)
 	r["durum"] = "Polisle çatışıyor"
 	var pm := "%s, %s adamlarından birini yakaladı." % [pl["ad"], oyun.hakim_ad(r["fak"])]
 	if _yakin_mi(r):
@@ -487,7 +488,7 @@ func serbest_birak(g: Dictionary, dakika: int) -> void:
 	g["serbest"] = oyun.t + dakika
 	if g["mod"] == "kovala":
 		g["mod"] = ""
-	g["yol"] = PackedVector3Array()
+	_dur(g)
 	g["bekle"] = 2.0
 	if takip_id == g["id"]:
 		takip_id = 0
@@ -517,12 +518,12 @@ func _ai(g: Dictionary, delta: float) -> void:
 	if guvenli_mi() and g["tur"] != "sivil":
 		if g["mod"] != "":
 			g["mod"] = ""
-			g["yol"] = PackedVector3Array()
+			_dur(g)
 		return
 	if serbest:
 		if g["mod"] == "kovala":
 			g["mod"] = ""
-			g["yol"] = PackedVector3Array()
+			_dur(g)
 		return
 	if g["tur"] == "polis":
 		if g["mod"] == "" and oyun.arama >= 30.0 and d < GORUS_AV:
@@ -536,7 +537,7 @@ func _ai(g: Dictionary, delta: float) -> void:
 			g["mod"] = "kovala"
 		elif g["mod"] != "" and (dh > TEHLIKE + 55.0 or oyun.gerginlik.dost_mu(g["fak"])):
 			g["mod"] = ""
-			g["yol"] = PackedVector3Array()
+			_dur(g)
 	elif g["tur"] == "rakip":
 		if g["mod"] == "" and d < GORUS_AV:
 			if oyun.gerginlik.dost_mu(g["fak"]):
@@ -571,11 +572,25 @@ func _ai(g: Dictionary, delta: float) -> void:
 		_:
 			g["hiz"] = HIZ[g["tur"]]
 
+# Yol arka planda hesaplanır; "istek" doluyken grup yeni hedef seçmez.
 func _git(g: Dictionary, hedef: Vector3) -> void:
-	var yol: PackedVector3Array = harita.yol_bul(g["pos"], hedef)
+	if g.has("istek"):
+		return
+	_istek_no += 1
+	g["istek"] = _istek_no
+	harita.yol_iste(g["pos"], hedef, _yol_geldi.bind(g, _istek_no))
+
+func _yol_geldi(yol: PackedVector3Array, g: Dictionary, no: int) -> void:
+	if g.get("istek", 0) != no:
+		return   # arada durduruldu: eski yol geçersiz
+	g.erase("istek")
 	if yol.size() > 1:
 		yol.remove_at(0)
 		g["yol"] = yol
+
+func _dur(g: Dictionary) -> void:
+	g["yol"] = PackedVector3Array()
+	g.erase("istek")
 
 func _yuru(g: Dictionary, delta: float) -> void:
 	if g.has("bekci"):
@@ -595,6 +610,8 @@ func _yuru(g: Dictionary, delta: float) -> void:
 	if yol.size() == 0 and g["mod"] != "":
 		return
 	if yol.size() == 0:
+		if g.has("istek"):
+			return
 		g["bekle"] -= delta
 		g["durum"] = g["sakin_durum"] if g.has("sakin") else ("Bekliyor" if g["tur"] != "polis" else "Nöbette")
 		if g["bekle"] <= 0.0:
@@ -634,9 +651,8 @@ func _hedef_sec(g: Dictionary) -> void:
 		var mp: Vector3 = harita.meydan.global_position
 		var a := rng.randf_range(0.0, TAU)
 		g["durum"] = "Meydandaki kalabalık"
+		g["bekle"] = 3.0   # yol bulunamazsa bu kadar bekle
 		_git(g, harita.serbest_nokta(mp + Vector3(cos(a), 0, sin(a)) * rng.randf_range(5.0, 14.0)))
-		if (g["yol"] as PackedVector3Array).size() == 0:
-			g["bekle"] = 3.0
 		return
 	if g.has("nobet"):
 		var hq: Vector3 = _hq[g["nobet"]]
@@ -648,9 +664,8 @@ func _hedef_sec(g: Dictionary) -> void:
 		if yakin.is_empty():
 			g["bekle"] = 3.0
 			return
+		g["bekle"] = 2.0
 		_git(g, harita.yerler[yakin[rng.randi() % yakin.size()]]["pos"])
-		if (g["yol"] as PackedVector3Array).size() == 0:
-			g["bekle"] = 2.0
 		return
 	var ev: String = g["ev"]
 	var bolge := ev
@@ -662,10 +677,9 @@ func _hedef_sec(g: Dictionary) -> void:
 			g["kose"] = harita.yerler[ky[rng.randi() % ky.size()]]["pos"]
 			g["kose_ev"] = ev
 		g["durum"] = "Köşeyi tutuyor"
+		g["bekle"] = 8.0
 		if (g["pos"] as Vector3).distance_to(g["kose"]) > 8.0:
 			_git(g, g["kose"])
-		if (g["yol"] as PackedVector3Array).size() == 0:
-			g["bekle"] = 8.0
 		return
 	match g["tur"]:
 		"polis":
@@ -685,12 +699,8 @@ func _hedef_sec(g: Dictionary) -> void:
 			g["durum"] = "Mahallesini geziyor"
 	var yerler := _bolge_yerleri(bolge)
 	var hedef: Vector3 = harita.yerler[yerler[rng.randi() % yerler.size()]]["pos"]
-	var yol: PackedVector3Array = harita.yol_bul(g["pos"], hedef)
-	if yol.size() > 1:
-		yol.remove_at(0)
-		g["yol"] = yol
-	else:
-		g["bekle"] = 2.0
+	g["bekle"] = 2.0
+	_git(g, hedef)
 
 # ---------- karşılaşma ----------
 func _tehlike_uyari() -> void:

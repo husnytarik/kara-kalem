@@ -28,6 +28,7 @@ var _img: Image
 var _tex: ImageTexture
 var _mi: MeshInstance3D
 var _sure := 0.0
+var _hareket_bekliyor := false
 var _kutular: Array = []
 var _kutu_izgara := {}      # 24 m hücre -> o hücreye değen kutu sıraları (her ışında 2000 kutu taranmasın)
 var _faz := 0
@@ -257,12 +258,16 @@ func _isin_yay(o: Vector3, yar: float, ic) -> void:
 # ---------- zaman içinde ----------
 func _process(delta: float) -> void:
 	_sure += delta
+	if _hareket_bekliyor:   # görüş hesabıyla aynı kareye binmesin
+		_hareket_bekliyor = false
+		_gorunurluk()
+		_hareket_kaydi()
+		return
 	if _sure < GUNCELLE:
 		return
 	_sure = 0.0
 	guncelle()
-	_gorunurluk()
-	_hareket_kaydi()
+	_hareket_bekliyor = true
 
 func _gorunurluk() -> void:
 	for g in sokak.gruplar.liste:

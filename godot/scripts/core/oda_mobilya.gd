@@ -1,6 +1,6 @@
 extends RefCounted
 # Yazıhane mobilya kataloğu. Her yuva (masa, sandalye...) için seçenekler; oyuncu paraya göre değiştirir.
-# Seçenek: id, ad, model (assets/environment/furniture/<model>.glb), fiyat, rot (derece), olcek (Vector3), yer (konum kayması).
+# Seçenek: id, ad, model (assets/environment/furniture/katalog_v2/modeller/<tür>/<model>.gltf), fiyat, rot (derece), olcek (Vector3), yer (konum kayması).
 # Seçili olan oyun durumunda (oyun.oda_mob: yuva -> id) tutulur; ilk seçenek varsayılandır.
 
 const YUVALAR := ["masa", "sandalye", "koltuk", "hali"]

@@ -67,6 +67,7 @@ func kur(yol: String, boy: float = 1.8, ek_klasor: bool = true) -> bool:
 		_kok_hareketi_sil()
 	_esle()
 	_silah = model.find_child("WP_*", true, false)
+	preload("res://scripts/core/kiyafet.gd").uygula(model, {})   # varsayılan kıyafet
 	return true
 
 func _kutu(n: Node, xf: Transform3D) -> Variant:
@@ -111,11 +112,11 @@ func _ek_animasyonlar(model_ps: PackedScene) -> void:
 
 func _glb_ara(klasor: String) -> Array:
 	var cikti: Array = []
-	for f in DirAccess.get_files_at(klasor):
-		if f.ends_with(".glb") or f.ends_with(".fbx"):
+	for f in ResourceLoader.list_directory(klasor):   # dışa aktarılan oyunda da asıl adları verir
+		if f.ends_with("/"):
+			cikti.append_array(_glb_ara(klasor + f))
+		elif f.ends_with(".glb") or f.ends_with(".fbx"):
 			cikti.append(klasor + f)
-	for d in DirAccess.get_directories_at(klasor):
-		cikti.append_array(_glb_ara(klasor + d + "/"))
 	return cikti
 
 func _esle() -> void:

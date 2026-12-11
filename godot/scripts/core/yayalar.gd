@@ -100,6 +100,14 @@ func _yerlestir(a: Dictionary) -> bool:
 		var uz: float = Vector2(p.x - c.x, p.y - c.z).length()
 		if uz < 25.0 or uz > MENZIL:
 			continue
+		if a["araba"]:   # üst üste doğma: başka araç 10 m içindeyse başka nokta dene
+			var dolu := false
+			for b in _ajan:
+				if b["araba"] and int(b["id"]) != int(a["id"]) and (b["n"] as Node3D).visible and (b["n"] as Node3D).global_position.distance_to(Vector3(p.x, (b["n"] as Node3D).global_position.y, p.y)) < 10.0:
+					dolu = true
+					break
+			if dolu:
+				continue
 		var bid: String = harita.bolge_at(Vector3(p.x, 0, p.y))
 		var st: Dictionary = Stil.al(bid)
 		if not a["araba"] and deneme < 20 and randf() > float(st["kalabalik"]):
@@ -111,6 +119,8 @@ func _yerlestir(a: Dictionary) -> bool:
 		a["taraf"] = 1.0 if randf() < 0.5 else -1.0
 		a["kay"] = Vector3.ZERO
 		a["serbest"] = 0.0
+		a["v"] = float(a["hiz"]) * 0.5
+		a.erase("arc")
 		return true
 	return false
 
@@ -158,9 +168,91 @@ func _kavsak(a: Dictionary) -> void:
 	a["s"] = float(q.y)
 	a["yon"] = 1 if randf() < 0.5 else -1
 	a["taraf"] = 1.0 if randf() < 0.5 else -1.0
+	if a["araba"]:   # dönüş: kavşakta yumuşak yay (kuadratik Bezier), çıkışta yeni çizgide devam
+		var pn: PackedVector2Array = _yol[q.x]["p"]
+		a["s"] = clampf(float(q.y) + float(a["yon"]) * 3.0, 0.0, float(pn.size() - 1) - 0.01)
+		var cik: Dictionary = _konum(a)
+		var t0: Vector2 = onceki["t"]
+		var t1: Vector2 = cik["t"]
+		if t0.dot(t1) > -0.5:
+			var p0 := Vector2(float(onceki["x"]), float(onceki["z"]))
+			var p2 := Vector2(float(cik["x"]), float(cik["z"]))
+			var den: float = t0.x * t1.y - t0.y * t1.x
+			var p1 := (p0 + p2) * 0.5
+			if absf(den) > 0.1:
+				var d02 := p2 - p0
+				var al: float = clampf((d02.x * t1.y - d02.y * t1.x) / den, 0.0, 18.0)
+				p1 = p0 + t0 * al
+			a["arc"] = {"p0": p0, "p1": p1, "p2": p2, "u": 0.0, "len": maxf((p0.distance_to(p1) + p1.distance_to(p2) + p0.distance_to(p2)) * 0.5, 1.0), "s": a["s"]}
+			a["serbest"] = 8.0
+			return
+		a["s"] = float(q.y)
 	var yeni: Dictionary = _konum(a)
 	a["kay"] = Vector3(float(onceki["x"]) - float(yeni["x"]), 0, float(onceki["z"]) - float(yeni["z"]))
 	a["serbest"] = 8.0
+
+# --- Araç hareketi: IDM benzeri takip (öndeki araç + kırmızı ışık/polis durma çizgisi) ---
+const A_MAX := 3.0
+const B_FREN := 4.0
+const S0 := 2.0
+const T_ARA := 1.1
+const ARAC_BOY := 4.6
+
+func _araba_hizi(a: Dictionary, n: Node3D, delta: float, v0: float) -> float:
+	var v: float = float(a.get("v", v0))
+	var yaw: float = a["yaw"]
+	var ileri := Vector3(sin(yaw), 0, cos(yaw))
+	var sag := Vector3(-ileri.z, 0, ileri.x)
+	var bos := 1e9
+	var lider_v := 0.0
+	# öndeki araç: aynı yöne giden, aynı şeritte, 30 m içinde
+	for b in _ajan:
+		if not b["araba"] or int(b["id"]) == int(a["id"]) or not (b["n"] as Node3D).visible or int(b["yol"]) < 0:
+			continue
+		var fark: Vector3 = (b["n"] as Node3D).global_position - n.global_position
+		fark.y = 0
+		var df: float = fark.dot(ileri)
+		if df <= 0.5 or df > 30.0 or absf(fark.dot(sag)) > 1.7:
+			continue
+		var yb: float = float((b["n"] as Node3D).rotation.y)
+		if Vector3(sin(yb), 0, cos(yb)).dot(ileri) < 0.5:
+			continue
+		var bg: float = df - ARAC_BOY
+		if bg < bos:
+			bos = bg
+			lider_v = float(b.get("v", 0.0))
+	# kırmızı/sarı ışık ya da polis eli: durma çizgisi hareketsiz engel
+	var ik: Dictionary = trafik.one_bak(Vector2(n.global_position.x, n.global_position.z), Vector2(ileri.x, ileri.z), 32.0)
+	if not ik.is_empty() and int(ik["durum"]) != 0 and float(ik["d"]) > float(ik["w"]) * 0.5 + 1.2:
+		var cg: float = float(ik["d"]) - float(ik["w"]) * 0.5 - 1.2 - 2.2
+		if cg < bos and (cg > 0.3 or v < 2.0):
+			bos = maxf(cg, 0.1)
+			lider_v = 0.0
+	var acc: float = A_MAX * (1.0 - pow(v / maxf(v0, 0.5), 4.0))
+	if bos < 1e8:
+		var ss: float = S0 + maxf(0.0, v * T_ARA + v * (v - lider_v) / (2.0 * sqrt(A_MAX * B_FREN)))
+		acc -= A_MAX * pow(ss / maxf(bos, 0.1), 2.0)
+	acc = clampf(acc, -9.0, A_MAX)
+	v = maxf(0.0, v + acc * delta)
+	if bos < 0.6 and v < 0.3:
+		v = 0.0
+	a["v"] = v
+	return v
+
+# Kavşak dönüş yayı üzerinde ilerle; konum + yön döndürür. Yay bitince yeni çizgide devam.
+func _yay_ilerle(a: Dictionary, adim: float) -> Dictionary:
+	var arc: Dictionary = a["arc"]
+	var u: float = minf(float(arc["u"]) + adim / float(arc["len"]), 1.0)
+	arc["u"] = u
+	var p0: Vector2 = arc["p0"]
+	var p1: Vector2 = arc["p1"]
+	var p2: Vector2 = arc["p2"]
+	var m: Vector2 = p0 * (1.0 - u) * (1.0 - u) + p1 * 2.0 * u * (1.0 - u) + p2 * u * u
+	var d: Vector2 = (p1 - p0) * 2.0 * (1.0 - u) + (p2 - p1) * 2.0 * u
+	var t: Vector2 = d.normalized() if d.length() > 0.001 else Vector2(0, 1)
+	if u >= 1.0:
+		a.erase("arc")
+	return {"x": m.x, "z": m.y, "t": t}
 
 func _process(delta: float) -> void:
 	if oyuncu == null or _yol.is_empty():
@@ -235,20 +327,7 @@ func _process(delta: float) -> void:
 		if araba:
 			if karli or yagmur:
 				hiz *= 0.8
-			# önündeki daha düşük numaralı arabaya çarpma
-			var yaw: float = a["yaw"]
-			var ileri := Vector3(sin(yaw), 0, cos(yaw))
-			for b in _ajan:
-				if b["araba"] and b["id"] < a["id"] and (b["n"] as Node3D).visible:
-					var fark: Vector3 = (b["n"] as Node3D).global_position - n.global_position
-					fark.y = 0
-					var d: float = fark.length()
-					if d < 7.0 and d > 0.01 and fark.dot(ileri) / d > 0.9:
-						hiz = 0.0
-						break
-			var ik: Dictionary = trafik.one_bak(Vector2(n.global_position.x, n.global_position.z), Vector2(ileri.x, ileri.z), 11.0)
-			if not ik.is_empty() and int(ik["durum"]) != 0 and float(ik["d"]) > float(ik["w"]) * 0.5 + 1.2:
-				hiz = 0.0
+			hiz = _araba_hizi(a, n, delta, hiz)
 		else:
 			# yaya: kendi ekseni yeşil değilse karşıdan karşıya geçmek için bekler
 			hiz *= hava_hiz
@@ -261,16 +340,23 @@ func _process(delta: float) -> void:
 					hiz = 0.0
 		var p: PackedVector2Array = _yol[a["yol"]]["p"]
 		var onceki_i := int(a["s"])
-		a["s"] += float(a["yon"]) * hiz * delta / 2.0
-		a["serbest"] = maxf(0.0, float(a["serbest"]) - hiz * delta)
-		if a["s"] <= 0.0 or a["s"] >= float(p.size() - 1):
-			a["yon"] = -int(a["yon"])
-			a["s"] = clampf(a["s"], 0.01, float(p.size() - 1) - 0.01)
-			if not araba and randf() < 0.5:
-				a["taraf"] = -float(a["taraf"])
-		elif int(a["s"]) != onceki_i and a["serbest"] <= 0.0:
-			_kavsak(a)
-		var k: Dictionary = _konum(a)
+		var k: Dictionary
+		if araba and a.has("arc"):
+			k = _yay_ilerle(a, hiz * delta)
+		else:
+			a["s"] += float(a["yon"]) * hiz * delta / 2.0
+			a["serbest"] = maxf(0.0, float(a["serbest"]) - hiz * delta)
+			if a["s"] <= 0.0 or a["s"] >= float(p.size() - 1):
+				a["yon"] = -int(a["yon"])
+				a["s"] = clampf(a["s"], 0.01, float(p.size() - 1) - 0.01)
+				if not araba and randf() < 0.5:
+					a["taraf"] = -float(a["taraf"])
+			elif int(a["s"]) != onceki_i and a["serbest"] <= 0.0:
+				_kavsak(a)
+			if araba and a.has("arc"):
+				k = _yay_ilerle(a, 0.0)
+			else:
+				k = _konum(a)
 		a["kay"] = (a["kay"] as Vector3).move_toward(Vector3.ZERO, 4.0 * delta)
 		var hx: float = float(k["x"]) + (a["kay"] as Vector3).x
 		var hz: float = float(k["z"]) + (a["kay"] as Vector3).z

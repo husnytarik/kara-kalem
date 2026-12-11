@@ -192,6 +192,10 @@ const ESYA := [   # [parça adı, olasılık (yüzde dilimi), kaydırma m, yol �
 	["Prop_FireAlarmBox", 4, 2.8, false], ["Prop_BarberPole", 2, 3.2, false], ["Prop_StreetClock", 2, 3.4, false],
 	["Prop_UtilityPole", 3, 1.2, false], ["Prop_ManholeCover", 8, 0.0, true]]
 
+# Karakterler haritada iri (5 m) olduğu için eşyalar da gerçek boyundan büyük çizilir.
+const ESYA_BUYUT := 2.3
+const ESYA_BUYUT_OZEL := {"Prop_UtilityPole": 1.5, "Prop_StreetClock": 1.8, "Prop_Newsstand": 1.8, "Prop_ManholeCover": 1.5}
+
 # [yol ekseni noktası, yarım asfalt, dışa bakan birim vektör] — en yakın yol; yoksa boş.
 func _en_yakin_yol(m: Vector2) -> Array:
 	var en := 1e9
@@ -252,7 +256,7 @@ func _sokak_esyalari(lambalar: Array) -> void:
 		var b := Basis(Vector3.UP, atan2(yuz.x, yuz.y))
 		if not liste.has(secilen[0]):
 			liste[secilen[0]] = []
-		(liste[secilen[0]] as Array).append(Transform3D(b, Vector3(konum.x, y, konum.y)))
+		(liste[secilen[0]] as Array).append(Transform3D(b.scaled(Vector3.ONE * float(ESYA_BUYUT_OZEL.get(secilen[0], ESYA_BUYUT))), Vector3(konum.x, y, konum.y)))
 	for ad in liste:
 		var l: Array = liste[ad]
 		var mm := MultiMesh.new()
@@ -278,14 +282,25 @@ func _kirp_kaydet(mi: MultiMeshInstance3D, isik: bool = false, gece_isi: bool = 
 	_kirp.append({"mi": mi, "tum": tum, "isik": isik, "gece_isi": gece_isi, "secim": PackedByteArray()})
 
 # gorur: Callable(Vector3, yakin_yaricap) -> bool; gece: havuz ve haleler görünsün mü.
+# Her karede çağrılır; tek karede en fazla KIRP_BUTCE nokta işlenir (hepsi bir karede yapılınca takılıyordu).
+const KIRP_BUTCE := 1500
+var _sira := 0
+
 func kirp(gorur: Callable, isik_r: float, dekor_r: float, gece: bool) -> void:
 	for n in get_tree().get_nodes_in_group("kirpilir"):   # başka betiklerin direkleri (trafik)
 		n.remove_from_group("kirpilir")
 		_kirp_kaydet(n)
 	for s in _kirp:
+		(s["mi"] as MultiMeshInstance3D).visible = gece or not s["gece_isi"]
+	var islenen := 0
+	var bakilan := 0
+	while bakilan < _kirp.size() and islenen < KIRP_BUTCE:
+		var s: Dictionary = _kirp[_sira % _kirp.size()]
+		_sira = (_sira + 1) % _kirp.size()
+		bakilan += 1
 		var mi: MultiMeshInstance3D = s["mi"]
-		mi.visible = gece or not s["gece_isi"]
 		var tum: Array = s["tum"]
+		islenen += tum.size()
 		var r: float = isik_r if s["isik"] else dekor_r
 		var yeni := PackedByteArray()
 		yeni.resize(tum.size())

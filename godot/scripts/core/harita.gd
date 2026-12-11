@@ -13,6 +13,13 @@ var _iskeleler: Array[AABB] = []
 var dolgu: Array[AABB] = []            # süs binalar (işletme değil; yine de engel ve görüş kesici)
 var _dolgu_obb: Array = []             # {xf, yerel}: dönük süs binalar için tam kutu
 var _izgara: AStarGrid2D
+# Arka plan yol bulma: uzun bir A* 30-60 ms sürüyor, ana döngüde yapılırsa oyun tekliyor.
+var _yol_kilit := Mutex.new()    # AStarGrid2D aynı anda iki aramayı kaldırmaz
+var _is_kilit := Mutex.new()
+var _is_var := Semaphore.new()
+var _isler: Array = []           # [başlangıç, hedef, geri çağrı]
+var _isci: Thread
+var _isci_dur := false
 var _gx0 := 0
 var _gz0 := 0
 const Yukleme := preload("res://scripts/ui/yukleme.gd")
@@ -55,6 +62,7 @@ func _ready() -> void:
 	yollar.harita = self
 	add_child(yollar)
 	_izgara_kur()
+	_yaya_agirlik()
 
 func _bolgeleri_oku() -> void:
 	var f := FileAccess.open("res://data/bolgeler.json", FileAccess.READ)
@@ -185,6 +193,88 @@ func _izgara_kur() -> void:
 		r.size.y += 1
 		_izgara.fill_solid_region(r, false)
 
+# Yaya ağırlıkları (yol grafiği = tek kaynak, data/yol_grafi.json): kaldırım en ucuz, yol ortası biraz pahalı
+# (karşıya geçilebilir ama kaldırım tercih edilir), yol dışı (bina arası boşluk, arka bahçe) pahalı.
+# Böylece A* binalar arasındaki dar boşluklara girmez; yine de her yerden geçilebilir.
+const AG_KALDIRIM := 1.0
+const AG_YOL := 1.6
+const AG_DIS := 3.0
+const AG_KALDIRIM_GENIS := 3.2   # asfalt kenarından itibaren kaldırım bandı (m)
+
+var _bant := PackedByteArray()
+func _yaya_agirlik() -> void:
+	var f := FileAccess.open("res://data/yol_grafi.json", FileAccess.READ)
+	if f == null:
+		return
+	var d: Variant = JSON.parse_string(f.get_as_text())
+	if typeof(d) != TYPE_DICTIONARY:
+		return
+	var w: int = _izgara.region.size.x
+	var hh: int = _izgara.region.size.y
+	# her hücre için: en yakın kenara göre "bant" (0 yok, 1 kaldırım, 2 yol)
+	_bant.resize(w * hh)
+	var bant := _bant
+	for e in d["kenarlar"]:
+		var yari: float = float(e["asfalt"]) * 0.5
+		var r: float = yari + AG_KALDIRIM_GENIS
+		var pts: Array = e["pts"]
+		for i in pts.size() - 1:
+			var a := Vector2(pts[i][0], pts[i][1])
+			var b := Vector2(pts[i + 1][0], pts[i + 1][1])
+			var ab := b - a
+			var l2 := maxf(ab.length_squared(), 0.0001)
+			var gx0 := maxi(int(floor(minf(a.x, b.x) - r)) - _gx0, 0)
+			var gx1 := mini(int(ceil(maxf(a.x, b.x) + r)) - _gx0, w - 1)
+			var gz0 := maxi(int(floor(minf(a.y, b.y) - r)) - _gz0, 0)
+			var gz1 := mini(int(ceil(maxf(a.y, b.y) + r)) - _gz0, hh - 1)
+			for gz in range(gz0, gz1 + 1):
+				for gx in range(gx0, gx1 + 1):
+					var c := Vector2(_gx0 + gx + 0.5, _gz0 + gz + 0.5)
+					var t := clampf((c - a).dot(ab) / l2, 0.0, 1.0)
+					var dist := c.distance_to(a + ab * t)
+					if dist > r:
+						continue
+					var k := gz * w + gx
+					if dist <= yari:
+						bant[k] = 2
+					elif bant[k] == 0:
+						bant[k] = 1
+	for gz in hh:
+		if gz % 64 == 0:
+			Yukleme.nefes(0.46)
+		for gx in w:
+			var v := Vector2i(gx, gz)
+			if _izgara.is_point_solid(v):
+				continue
+			var m := bant[gz * w + gx]
+			_izgara.set_point_weight_scale(v, AG_YOL if m == 2 else (AG_KALDIRIM if m == 1 else AG_DIS))
+
+# Doğrulama (--yoltest): rastgele bina çiftleri arası yolların ne kadarı yol/kaldırım bandında, ne kadarı yol dışı.
+func yaya_test(n: int) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	var toplam := 0.0
+	var disari := 0.0
+	var yolsuz := 0
+	var t0 := Time.get_ticks_msec()
+	for k in n:
+		var a: Dictionary = yerler[rng.randi() % yerler.size()]
+		var b: Dictionary = yerler[rng.randi() % yerler.size()]
+		var y := yol_bul(kapi_nokta(yerler.find(a), a["pos"]), kapi_nokta(yerler.find(b), a["pos"]))
+		if y.size() < 2:
+			yolsuz += 1
+			continue
+		for i in y.size() - 1:
+			var l := y[i].distance_to(y[i + 1])
+			var adim := maxi(int(l), 1)
+			for j in adim:
+				var q := y[i].lerp(y[i + 1], float(j) / adim)
+				toplam += l / adim
+				var hc := _hucre(q)
+				if _bant.is_empty() or _bant[hc.y * _izgara.region.size.x + hc.x] == 0:
+					disari += l / adim
+	print("YOLTEST yol: ", n - yolsuz, "/", n, "  toplam m: ", int(toplam), "  yol disi %: ", snappedf(100.0 * disari / maxf(toplam, 1.0), 0.1), "  ms: ", Time.get_ticks_msec() - t0)
+
 # Görüş/yürüme için: bu nokta bina, kaide ya da mahalle dışı mı?
 func engelli(p: Vector3) -> bool:
 	return _izgara.is_point_solid(_hucre(p))
@@ -263,16 +353,6 @@ var _ana_no := 0
 func _ana_hucre(c: Vector2i) -> Vector2i:
 	if _bilesen.is_empty():
 		_bilesen_kur()
-	if _ana_no == 0:
-		var say := {}
-		for v in _bilesen:
-			if v != 0:
-				say[v] = int(say.get(v, 0)) + 1
-		var en := -1
-		for k in say:
-			if int(say[k]) > en:
-				en = int(say[k])
-				_ana_no = int(k)
 	var w: int = _izgara.region.size.x
 	if _bilesen[c.y * w + c.x] == _ana_no:
 		return c
@@ -300,6 +380,7 @@ func _bilesen_kur() -> void:
 	_bilesen.resize(w * hh)
 	_bilesen.fill(0)
 	var no := 0
+	var ana_boy := 0   # en büyük bileşen = ana yol ağı
 	for bas in w * hh:
 		if bas % 2048 == 0:
 			Yukleme.nefes()
@@ -326,6 +407,9 @@ func _bilesen_kur() -> void:
 				if _bilesen[k] == 0 and not _izgara.is_point_solid(Vector2i(nx, nz)):
 					_bilesen[k] = no
 					yig.append(k)
+		if adim > ana_boy:
+			ana_boy = adim
+			_ana_no = no
 
 # Hedef hücreye yol yoksa (kapalı cep), başlangıçla aynı bölgedeki en yakın açık hücreye yol ara.
 func _yakin_ulasilabilir(ga: Vector2i, gb: Vector2i) -> Array[Vector2i]:
@@ -354,8 +438,48 @@ func _yakin_ulasilabilir(ga: Vector2i, gb: Vector2i) -> Array[Vector2i]:
 			return _izgara.get_id_path(ga, en)
 	return bos
 
+# yol_bul'un bekletmeyen hali: sonuç hazır olunca geri.call(yol) ana döngüde çağrılır.
+func yol_iste(a: Vector3, b: Vector3, geri: Callable) -> void:
+	if _isci == null:
+		if _bilesen.is_empty():
+			_bilesen_kur()
+		_isci = Thread.new()
+		_isci.start(_isci_dongu, Thread.PRIORITY_LOW)
+	_is_kilit.lock()
+	_isler.append([a, b, geri])
+	_is_kilit.unlock()
+	_is_var.post()
+
+func _isci_dongu() -> void:
+	while true:
+		_is_var.wait()
+		_is_kilit.lock()
+		var dur := _isci_dur
+		var istek: Array = [] if dur else _isler.pop_front()
+		_is_kilit.unlock()
+		if dur:
+			return
+		var yol := yol_bul(istek[0], istek[1])
+		(istek[2] as Callable).call_deferred(yol)
+
+func _exit_tree() -> void:
+	if _isci == null:
+		return
+	_is_kilit.lock()
+	_isci_dur = true
+	_is_kilit.unlock()
+	_is_var.post()
+	_isci.wait_to_finish()
+	_isci = null
+
 # Dünya koordinatından dünya koordinatına yol (köşe noktaları). Boşsa ulaşılamaz.
 func yol_bul(a: Vector3, b: Vector3) -> PackedVector3Array:
+	_yol_kilit.lock()
+	var yol := _yol_hesapla(a, b)
+	_yol_kilit.unlock()
+	return yol
+
+func _yol_hesapla(a: Vector3, b: Vector3) -> PackedVector3Array:
 	var cikti := PackedVector3Array()
 	var ga := _acik(_hucre(a))
 	var gb := _acik(_hucre(b))
