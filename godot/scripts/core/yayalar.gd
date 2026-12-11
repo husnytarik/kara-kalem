@@ -8,9 +8,10 @@ const Araba := preload("res://scripts/core/araba_model.gd")
 const KALDIRIM := Olcu.KALDIRIM
 const MENZIL := 110.0
 const HUCRE := 8.0
-const Cubuk := preload("res://scripts/core/cubuk.gd")
+const Sakin := preload("res://scripts/characters/sakin.gd")
 const Stil := preload("res://scripts/core/mahalle_stil.gd")
 const ADLAR := ["Tom", "Frank", "Sal", "Jim", "Carl", "Ben", "Joe", "Sam", "Max", "Leo", "Nick", "Paul", "Ray", "Walt", "Mary", "Rose", "Ida", "Nell", "Grace", "Ruth", "Pearl", "Edna", "Lena", "Dora", "Vera"]
+const KADIN_ADLARI := ["Mary", "Rose", "Ida", "Nell", "Grace", "Ruth", "Pearl", "Edna", "Lena", "Dora", "Vera", "Nora", "Bridget", "Kathleen", "Eileen", "Rosa", "Lucia", "Carmela", "Gina", "Mei", "Lan", "Xiu", "Ying", "Anna", "Marie", "Zofia", "Hana"]
 const SOYADLAR := ["Moran", "Rossi", "Cohen", "Walsh", "Novak", "Keller", "Ortiz", "Byrne", "Hayes", "Lund", "Berg", "Pike", "Costa", "Doyle", "Fink", "Grady", "Ivanov", "Marsh", "Quinn", "Stone"]
 var _hov_etiket: Label3D
 var _hov_sure := 0.0
@@ -64,13 +65,8 @@ func _agi_yukle() -> void:
 			_noktalar.append(Vector2i(yi, i))
 
 func _gorselleri_kur() -> void:
-	var gov_renk := ["8a6a50", "9a7a58", "5a7aa0", "b04a40", "6a9a6a", "c8b48a", "55555e"]
-	var gov_mat: Array = []
-	for c in gov_renk:
-		gov_mat.append(Color(c))
 	for i in YAYA_SAYI:
-		var n: Node3D = Cubuk.kisi(gov_mat[i % gov_mat.size()])
-		n.scale = Vector3.ONE * 2.0
+		var n: Node3D = Sakin.olustur()
 		n.visible = false
 		add_child(n)
 		_ajan.append({"n": n, "araba": false, "yol": -1, "s": 0.0, "yon": 1, "taraf": 1.0, "hiz": randf_range(1.2, 1.9),
@@ -368,8 +364,6 @@ func _process(delta: float) -> void:
 			n.rotation.y = a["yaw"]
 		else:
 			n.rotation.y = lerp_angle(n.rotation.y, hedef_yaw, 8.0 * delta)
-			a["faz"] += delta * 9.0
-			n.get_child(0).position.y = absf(sin(a["faz"])) * 0.07
 		n.visible = true
 
 # ---------- mahalleye göre görünüm ----------
@@ -400,6 +394,8 @@ func _giydir(a: Dictionary, bid: String, st: Dictionary) -> void:
 	a["bolge"] = bid
 	var n: Node3D = a["n"]
 	var adlar: Array = st["ad"] if not (st["ad"] as Array).is_empty() else ADLAR
+	if not a["araba"]:   # elimizde yalnız erkek beden var: yayaya erkek adı
+		adlar = adlar.filter(func(x): return not KADIN_ADLARI.has(x))
 	var soylar: Array = st["soy"] if not (st["soy"] as Array).is_empty() else SOYADLAR
 	a["ad"] = "%s %s" % [adlar[randi() % adlar.size()], soylar[randi() % soylar.size()]]
 	if a["araba"]:
@@ -427,26 +423,7 @@ func _giydir(a: Dictionary, bid: String, st: Dictionary) -> void:
 			govde.add_child(tabela)
 			a["ad"] = ("Taksi · " if tip == "taksi" else "Polis · ") + String(a["ad"])
 		return
-	var tut: Node3D = n.get_child(0)
-	var govde_mi: MeshInstance3D = tut.get_child(0)
-	govde_mi.material_override = _boya(st["giysi"][randi() % st["giysi"].size()])
-	if not a.has("sapka"):
-		var s := Node3D.new()
-		tut.add_child(s)
-		_parca(s, 0.24, 0.24, 0.04, 1.70)   # siper
-		_parca(s, 0.14, 0.16, 0.16, 1.80)   # tepe
-		a["sapka"] = s
-	var sp: Node3D = a["sapka"]
-	sp.visible = randf() < float(st["sapka_oran"])
-	var tur: String = st["sapka"]
-	var siper: MeshInstance3D = sp.get_child(0)
-	var tepe: MeshInstance3D = sp.get_child(1)
-	siper.scale = Vector3.ONE * (0.82 if tur == "kasket" else 1.15)
-	tepe.scale = Vector3(1.0, 2.2 if tur == "silindir" else (0.6 if tur == "kasket" else 1.0), 1.0)
-	tepe.position.y = 1.88 if tur == "silindir" else (1.75 if tur == "kasket" else 1.80)
-	var sr: String = "141416" if tur == "silindir" else ["2a241e", "3a3128", "1c1c20", "4a3a2a"][randi() % 4]
-	siper.material_override = _boya(sr)
-	tepe.material_override = _boya(sr)
+	n.giydir(Stil.kilik(bid))
 
 # Yağmurda yayaların çoğu şemsiye açar.
 func _semsiye(a: Dictionary, yagmur: bool) -> void:
@@ -469,7 +446,7 @@ func _etiket_hazirla() -> void:
 	_hov_etiket = Label3D.new()
 	_hov_etiket.font = load("res://scripts/ui/tema.gd").yazi_tipi()
 	_hov_etiket.font_size = 30
-	_hov_etiket.pixel_size = 0.028
+	_hov_etiket.pixel_size = 0.015
 	_hov_etiket.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	_hov_etiket.no_depth_test = true
 	_hov_etiket.outline_size = 8
@@ -496,7 +473,7 @@ func _fare_isim(delta: float) -> void:
 		if not n.visible:
 			continue
 		var araba: bool = a["araba"]
-		var p := n.global_position + Vector3(0, 1.4 if araba else 2.0, 0)
+		var p := n.global_position + Vector3(0, 1.4 if araba else 1.0, 0)
 		var t := maxf((p - o).dot(d), 0.0)
 		var uz := p.distance_to(o + d * t)
 		if uz < (3.2 if araba else 1.9) and uz < en_uz:
@@ -519,7 +496,7 @@ func test_hedef(araba: bool) -> bool:
 		var n: Node3D = a["n"]
 		if not n.visible or a["araba"] != araba:
 			continue
-		var y := n.global_position + Vector3(0, 1.4 if araba else 2.0, 0)
+		var y := n.global_position + Vector3(0, 1.4 if araba else 1.0, 0)
 		if k.is_position_behind(y):
 			continue
 		var sp := k.unproject_position(y)
@@ -568,7 +545,7 @@ func _konusma(delta: float) -> void:
 		_kb = Label3D.new()
 		_kb.font = load("res://scripts/ui/tema.gd").yazi_tipi()
 		_kb.font_size = 34
-		_kb.pixel_size = 0.03
+		_kb.pixel_size = 0.016
 		_kb.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		_kb.no_depth_test = true
 		_kb.outline_size = 12
@@ -582,7 +559,7 @@ func _konusma(delta: float) -> void:
 			_kb.visible = false
 			_kb_sure = 0.0
 		else:
-			_kb.global_position = (_kb_ajan["n"] as Node3D).global_position + Vector3(0, 6.4, 0)
+			_kb.global_position = (_kb_ajan["n"] as Node3D).global_position + Vector3(0, 3.0, 0)
 		return
 	_kb_bekle -= delta
 	if _kb_bekle > 0.0:
@@ -624,13 +601,13 @@ func _gazeteci_guncelle(delta: float) -> void:
 	if _gz == null:
 		if not acik:
 			return
-		_gz = Cubuk.kisi(Color("6b5a3a"), Color("d2a98a"))
-		_gz.scale = Vector3.ONE * 2.0
+		_gz = Sakin.olustur()   # gazeteci çocuk
 		add_child(_gz)
+		_gz.giydir({"sapka": "kasket", "sapka_renk": "6b5a3a", "yelek": "593c2c", "gomlek": "d6d0c0", "pantolon": "4a4030", "boy": 0.76})
 		_gz_et = Label3D.new()
 		_gz_et.font = load("res://scripts/ui/tema.gd").yazi_tipi()
 		_gz_et.font_size = 34
-		_gz_et.pixel_size = 0.03
+		_gz_et.pixel_size = 0.016
 		_gz_et.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		_gz_et.no_depth_test = true
 		_gz_et.outline_size = 12
@@ -649,15 +626,14 @@ func _gazeteci_guncelle(delta: float) -> void:
 	var p: Vector3 = _gz_p
 	_gz.global_position = p
 	_gz_faz += delta
-	_gz.get_child(0).position.y = absf(sin(_gz_faz * 3.0)) * 0.05
 	var yakin: bool = oyuncu.global_position.distance_to(p) < 22.0
 	_gz_et.visible = yakin and fmod(_gz_faz, 9.0) < 5.0
-	_gz_et.global_position = p + Vector3(0, 5.2, 0)
+	_gz_et.global_position = p + Vector3(0, 2.8, 0)
 
 # Fare ışını gazete çocuğuna değiyor mu? (sokak.gd tıklamada çağırır)
 func gazeteci_isinla(o: Vector3, d: Vector3) -> bool:
 	if _gz == null or not _gz.visible:
 		return false
-	var p: Vector3 = _gz.global_position + Vector3(0, 2.0, 0)
+	var p: Vector3 = _gz.global_position + Vector3(0, 1.0, 0)
 	var t := maxf((p - o).dot(d), 0.0)
-	return p.distance_to(o + d * t) < 2.2
+	return p.distance_to(o + d * t) < 1.4

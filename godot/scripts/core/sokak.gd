@@ -65,22 +65,24 @@ func _ready() -> void:
 	_hava_kur()
 	_oy_etiket = Label3D.new()
 	_oy_etiket.font_size = 40
-	_oy_etiket.pixel_size = 0.07
+	_oy_etiket.pixel_size = 0.0006
+	_oy_etiket.fixed_size = true   # yakınlaşınca plaka ekranı kaplamasın
 	_oy_etiket.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	_oy_etiket.no_depth_test = true
 	_oy_etiket.outline_size = 0
 	_oy_etiket.font = load("res://scripts/ui/tema.gd").yazi_tipi()
 	_oy_etiket.modulate = Color("1c1710")
 	_oy_etiket.render_priority = 2
-	_oy_etiket.position.y = 12.0
+	_oy_etiket.position.y = 4.5
 	oyuncu.add_child(_oy_etiket)
 	_oy_plaka = Sprite3D.new()
 	_oy_plaka.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	_oy_plaka.no_depth_test = true
 	_oy_plaka.shaded = false
 	_oy_plaka.render_priority = 1
-	_oy_plaka.pixel_size = 0.07
-	_oy_plaka.position.y = 12.0
+	_oy_plaka.pixel_size = 0.0006
+	_oy_plaka.fixed_size = true
+	_oy_plaka.position.y = 4.5
 	oyuncu.add_child(_oy_plaka)
 	Yukleme.nefes(0.73)
 	gruplar = load("res://scripts/core/gruplar.gd").new()
@@ -650,6 +652,7 @@ func _unhandled_input(e: InputEvent) -> void:
 			KEY_G: arayuz.silah_ac()
 			KEY_Y: arayuz.yetenek_ac()
 			KEY_R: arayuz.oda_ac()
+			KEY_M: arayuz.ticaret_ac()
 			KEY_V:
 				gorus.acik = not gorus.acik
 				gorus.guncelle()
@@ -836,6 +839,11 @@ func _isik_guncelle() -> void:
 	var gece: float = clampf((0.8 - float(_gunes.light_energy)) / 0.55, 0.0, 1.0)
 	var sinemada: bool = not kamera.sinema.is_empty()
 	gorus.karanlik_ayarla(oyuncu.global_position, 0.0 if _harita_modu or sinemada else 1.0, gece)
+	if harita.has_meta("bina_model"):
+		harita.get_meta("bina_model").gece_ayarla(gece)
+	var km: float = kamera.sinema["mesafe"] if sinemada else kamera._mes
+	var yakin: float = 1.0 - 0.6 * _sis_g   # sisli havada pus yaklaşır
+	gorus.pus_ayarla(_ufuk, 0.0 if _harita_modu else 1.0, (km + 70.0) * yakin, (km + 280.0) * yakin)
 	harita.get_meta("dekor").kirp(gorus.cizilir, gorus.R_OYUNCU, gorus.R_DEKOR, gece > 0.01)   # kendi içinde karelere yayılır
 	var simdi := Time.get_ticks_msec()   # gerçek süre: oyun duraklasa da güncellenir
 	if simdi - _isik_son < 330:
@@ -985,18 +993,19 @@ func _yol_noktasi(yol: PackedVector3Array, f: float) -> Vector3:
 
 func _adam_olustur(ad: String) -> Node3D:
 	var n := Node3D.new()
-	var m: Node3D = load("res://scripts/core/cubuk.gd").kisi(Color(0.25, 0.45, 0.85))
-	m.scale = Vector3.ONE * 2.5
+	var m: Node3D = load("res://scripts/characters/sakin.gd").olustur()
 	n.add_child(m)
+	m.yone_don = true
+	m.giydir({"sapka": "fotr", "sapka_renk": "141c30", "ceket": "2c4478", "gomlek": "d6d0c0", "pantolon": "1a2445"})
 	var l := Label3D.new()
 	l.text = ad
 	l.font_size = 36
-	l.pixel_size = 0.04
+	l.pixel_size = 0.02
 	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	l.no_depth_test = true
 	l.outline_size = 10
 	l.modulate = Color(0.6, 0.8, 1.0)
-	l.position.y = 7.0
+	l.position.y = 3.0
 	n.add_child(l)
 	add_child(n)
 	return n
@@ -1104,6 +1113,7 @@ var _bulut_x := 0.0
 var _orttu_g := 0.4
 var _yog_g := 0.0
 var _sis_g := 0.0
+var _ufuk := Color(0.7, 0.72, 0.75)
 var _hava_efekt: Node
 
 func _hava_kur() -> void:
@@ -1428,6 +1438,7 @@ func _atmosfer() -> void:
 	ufuk = ufuk.lerp(gri.lerp(ufuk, 0.3), kapali * 0.75)
 	sky.set_shader_parameter("ust", ust)
 	sky.set_shader_parameter("ufuk", ufuk)
+	_ufuk = ufuk
 	var gunes_g: float = lerpf(float(a[4]), float(b[4]), k)
 	sky.set_shader_parameter("bulut", Color(0.25, 0.27, 0.32).lerp(Color(1.0, 0.97, 0.94), clampf(gunes_g / 1.1, 0.0, 1.0)).lerp(ufuk, 0.25))
 	_gunes.light_color = ((a[3] as Color).lerp(b[3], k)) * (_PALETLER[_palet][4] as Color)
@@ -1511,6 +1522,10 @@ func _ekran_cek(arg: String) -> void:
 			_efekt_panel_ac()
 		elif p[1] == "palet":
 			_palet_uygula(int(p[2]))
+		elif p[1] == "pazar":
+			oyuncu.gir(oyun._ev)
+			print(oyun.tic_k.al("southside", "kumas", 5)["msg"])
+			arayuz.ticaret_ac()
 		elif p[1] == "ben":
 			arayuz.ben_ac()
 		elif p[1] == "oda":   # --ekran=x.png,oda,masa=yazi,koltuk=club

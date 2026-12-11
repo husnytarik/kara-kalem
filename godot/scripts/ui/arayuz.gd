@@ -845,11 +845,11 @@ func _giysi_onizleme_kur() -> void:
 			vp.add_child(dl)
 		var kam := Camera3D.new()
 		kam.fov = 32.0
-		kam.position = Vector3(0, 1.36, 4.5)
+		kam.position = Vector3(0, 0.95, 4.2)
 		vp.add_child(kam)
 		_giysi_km = load("res://scripts/characters/karakter_model.gd").new()
 		vp.add_child(_giysi_km)
-		_giysi_km.kur("res://assets/characters/base/BaseCharacter.glb", 1.8)
+		_giysi_km.kur("res://assets/characters/lowpoly/Karakter_LowPoly.glb", 1.8, false)
 		_giysi_km.hareket(0.0)
 		_giysi_km.rotation.y = PI
 		var cer := Panel.new()   # pirinç çerçeve
@@ -873,6 +873,8 @@ func _giysi_paneli() -> void:
 	if _sonuc != "":
 		_lbl(_ic, _sonuc, 15, RENK[_sonuc_tur] if RENK.has(_sonuc_tur) else Tema.YAZI)
 	for yuva in K.YUVALAR:
+		if yuva == "kravat":   # yeni modelde kravat mesh'i henüz yok
+			continue
 		_lbl(_ic, K.YUVA_AD[yuva], 18, Tema.VURGU)
 		var secili: Dictionary = K.secili(oyun.giysi, yuva)
 		for sec in K.KATALOG[yuva]:
@@ -907,6 +909,7 @@ func _oda_onizleme_kur() -> void:
 		_oda_kap.offset_top = 110
 		_oda_kap.offset_bottom = -220
 		_oda_vp = SubViewport.new()
+		_oda_vp.own_world_3d = true   # yoksa oda şehirle aynı dünyaya girer (binalar, hava, ışık karışır)
 		_oda_vp.msaa_3d = Viewport.MSAA_4X
 		_oda_kap.add_child(_oda_vp)
 		add_child(_oda_kap)
@@ -943,7 +946,7 @@ func _oda_paneli() -> void:
 	for yuva in OM.YUVALAR:
 		_lbl(_ic, OM.YUVA_AD[yuva], 18, Tema.VURGU)
 		var secili: Dictionary = OM.secili(oyun.oda_mob, yuva)
-		for sec in OM.KATALOG[yuva]:
+		for sec in OM.secenekler(yuva):
 			var s: Dictionary = sec
 			var y: String = yuva
 			var mevcut: bool = s["id"] == secili["id"]
@@ -975,6 +978,59 @@ func kazanim_ac() -> void:
 		return
 	_mod = "kazanim"
 	_yenile(true)
+
+func ticaret_ac() -> void:
+	if _mod == "ticaret":
+		kapat()
+		return
+	_mod = "ticaret"
+	_sonuc = ""
+	_yenile(true)
+
+# Pazar: bulunduğun mahallenin fiyatları, üstündeki yük, depo.
+func _ticaret_paneli() -> void:
+	var T: RefCounted = oyun.tic_k
+	var bid := _oyuncu_bolge()
+	if bid == "":
+		bid = "southside"
+	T.gor(bid)
+	_baslik(_ic, "Pazar", "%s toptancıları" % oyun.harita.bolgeler[bid]["ad"])
+	_satir(_ic, "Üstündeki yük", "%d / %d" % [T.toplam("yuk"), T.kapasite()])
+	_satir(_ic, "Depo", "%d / %d" % [T.toplam("depo"), T.depo_kapasite()])
+	_satir(_ic, "Ticaret kârı", oyun.para(oyun.tic["kar"]))
+	_sonuc_satiri()
+	var depoda: bool = T.depo_basinda()
+	for m in T.MALLAR:
+		var mal: String = m
+		var k: float = T.carpan_yer(bid, mal)
+		_bolum(_ic, T.MALLAR[mal]["ad"])
+		_lbl(_ic, "Al $%.1f · sat $%.1f%s" % [T.fiyat(bid, mal), T.satis_fiyat(bid, mal), "  ·  burada bol, ucuz" if k < 0.9 else ("  ·  burada aranıyor" if k > 1.1 else "")], 15, RENK["good"] if k < 0.9 else (RENK["warn"] if k > 1.1 else RENK["soluk"]))
+		var yuk: int = T.adet("yuk", mal)
+		var depo: int = T.adet("depo", mal)
+		if yuk > 0 or depo > 0:
+			_lbl(_ic, "Üstünde %d · depoda %d · ortalama alış $%.1f" % [yuk, depo, float(oyun.tic["maliyet"].get(mal, 0.0))], 14)
+		var iyi: Array = T.en_iyi_satis(mal)
+		if not iyi.is_empty() and iyi[0] != bid:
+			_lbl(_ic, "Defterde en iyi satış: %s $%.1f (%s)" % [oyun.harita.bolgeler[iyi[0]]["ad"], iyi[1], "bugün" if iyi[2] == 0 else "%d gün önce" % iyi[2]], 13, RENK["soluk"])
+		var h := HBoxContainer.new()
+		_ic.add_child(h)
+		for n in [1, 5, 100]:
+			var kac: int = n
+			_btn(h, "Al " + ("hepsi" if kac == 100 else str(kac)), func(): _sonuc_goster(T.al(bid, mal, kac), ""), T.toplam("yuk") >= T.kapasite())
+		if yuk > 0:
+			var h2 := HBoxContainer.new()
+			_ic.add_child(h2)
+			for n in [1, 5, 100]:
+				var kac: int = n
+				_btn(h2, "Sat " + ("hepsi" if kac == 100 else str(kac)), func(): _sonuc_goster(T.sat(bid, mal, kac), ""))
+		if depoda and (yuk > 0 or depo > 0):
+			var h3 := HBoxContainer.new()
+			_ic.add_child(h3)
+			_btn(h3, "Depoya koy", func(): _sonuc_goster(T.aktar(mal, 1000, true), "Depoya kondu."), yuk <= 0)
+			_btn(h3, "Depodan al", func(): _sonuc_goster(T.aktar(mal, 1000, false), "Yüklendi."), depo <= 0)
+	_ayrac(_ic)
+	_lbl(_ic, "Aynı malı satan iki, üç, beş dükkân zincir olur: gelir +%8 / +%15 / +%25.", 13, RENK["soluk"])
+	_btn(_ic, "Sevkiyatçıyı yolla" if oyun.tic["sevkiyatci"] else "Sevkiyatçı tut  (%s hafta)" % oyun.para(T.SEVK_UCRET), func(): _sonuc_goster(T.sevkiyatci_ayarla(), ""))
 
 var _kasa_sekme := 0
 
@@ -1103,6 +1159,8 @@ func _imza() -> String:
 			return str([oyun.yet, _sonuc])
 		"giysi":
 			return str([oyun.giysi, oyun.temiz, _sonuc])
+		"ticaret":
+			return str([oyun.tic, oyun.temiz, _sonuc, _oyuncu_bolge(), sokak.oyuncu.iceride, oyun.t / oyun.DAY])
 		"oda":
 			return str([oyun.oda_mob, oyun.temiz, oyun.kirli, _sonuc])
 		"ailem":
@@ -1158,6 +1216,7 @@ func _yenile(zorla: bool) -> void:
 		"yetenek": _yetenek_paneli()
 		"oda": _oda_paneli()
 		"giysi": _giysi_paneli()
+		"ticaret": _ticaret_paneli()
 		"ailem": _ailem_paneli()
 		"nufuz": _nufuz_paneli()
 		"kasa": _kasa_paneli()
@@ -1263,6 +1322,7 @@ func _ic_bolumu(i: int) -> void:
 		_btn(_ic, "Sabaha kadar uyu (07:00)", func(): oyun.uyu(); _yenile(true))
 		_btn(_ic, "Yazıhaneyi düzenle  (R)", oda_ac)
 		_btn(_ic, "Gardırobu aç", giysi_ac)
+		_btn(_ic, "Pazar ve depo  (M)", ticaret_ac)
 		var gy: int = oyun.gaz_k.okunmamis()
 		_btn(_ic, "Gazeteyi oku" + ((" (%d yeni)" % gy) if gy > 0 else ""), func(): gazete_ac())
 	elif oyun.pazar_k.konak_mi(i):
@@ -1517,6 +1577,15 @@ func _isletme_bolumu(i: int, r: Dictionary) -> void:
 	_bar(_ic, "Raftaki mal", stok, Color("b0936a") if stok >= 30.0 else Color("b05050"))
 	if stok < 30.0:
 		_lbl(_ic, "Raflar boşalıyor: gelir düşüyor.", 14, RENK["bad"])
+	var T: RefCounted = oyun.tic_k
+	var mal: String = T.mal_turu(i)
+	if mal != "":
+		var adi: String = T.MALLAR[mal]["ad"]
+		var zn: int = T.zincir_sayi(mal)
+		_satir(_ic, "Sattığı mal", "%s · tam raf %d birim" % [adi, T.raf_birim(i)])
+		if zn >= 2:
+			_satir(_ic, "Zincir", "%d dükkân · gelir +%%%d" % [zn, int(round((T.gelir_carpan(i) - 1.0) * 100.0))], RENK["good"])
+		_btn(_ic, "Yükünden rafa koy  (%d %s)" % [T.adet("yuk", mal), adi.to_lower()], func(): _sonuc_goster(T.rafa_koy(i), ""), T.adet("yuk", mal) <= 0 or stok >= 100.0)
 	var mb: int = isl.mal_bedeli(i)
 	_btn(_ic, "Mal al  (%s temiz)" % oyun.para(mb), func(): _sonuc_goster(isl.mal_al(i), ""), mb <= 0)
 	_btn(_ic, "Siparişi geri al" if r.get("oto_mal", false) else "Siparişi personele bırak", func(): _sonuc_goster(isl.oto_mal_ayarla(i), ""))
@@ -1585,6 +1654,8 @@ func _bolge_paneli() -> void:
 	if not oyun.erisim(id):
 		_lbl(_ic, "Buraya girmek için önce komşu bir mahalleye hakim ol.", 15, RENK["warn"])
 	else:
+		if bolgede_mi(id):
+			_btn(_ic, "Pazar: mal al, sat  (M)", ticaret_ac)
 		_bolum(_ic, "Mahalle işleri")
 		var ici := bolgede_mi(id)
 		if not ici:

@@ -61,10 +61,20 @@ uniform vec4 alan;
 uniform vec2 merkez;        // karakterin x,z'si
 uniform float uzak = 0.0;   // karakterden uzaklaştıkça kararma gücü (harita görünümünde 0)
 uniform float gece = 0.0;
+uniform float karanlik = 1.0;   // 0: görüş karartması kapalı (V), pus kalır
+uniform vec3 pus_renk : source_color = vec3(0.7, 0.72, 0.75);   // ufuk rengi
+uniform float pus = 0.0;     // uzak pusu: harita kenarı göğe karışır
+uniform float pus_bas = 150.0;
+uniform float pus_son = 400.0;
 void vertex() { POSITION = vec4(VERTEX.xy, 1.0, 1.0); }
 void fragment() {
 	float d = textureLod(depth_tex, SCREEN_UV, 0.0).r;
-	if (d <= 0.00001) { ALPHA = 0.0; ALBEDO = vec3(0.0); }
+	if (d <= 0.00001) {   // gök: ufuk çizgisinin çevresi de aynı pusa bürünür
+		vec4 g = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, 1.0, 1.0);
+		vec3 yon = normalize((INV_VIEW_MATRIX * vec4(g.xyz / g.w, 0.0)).xyz);
+		ALPHA = (1.0 - smoothstep(0.0, 0.16, yon.y)) * pus;
+		ALBEDO = pus_renk;
+	}
 	else {
 		vec3 ndc = vec3(SCREEN_UV * 2.0 - 1.0, d);
 		vec4 v = INV_PROJECTION_MATRIX * vec4(ndc, 1.0);
@@ -78,8 +88,11 @@ void fragment() {
 		float m = smoothstep(55.0, 200.0, distance(w.xz, merkez)) * uzak;
 		float a = mix(0.0, mix(0.5, mix(0.78, 0.94, gece), m), soluk);
 		a = mix(a, mix(0.96, 0.99, m), bilinmeyen);
-		ALBEDO = mix(vec3(0.02, 0.03, 0.06), vec3(0.0, 0.0, 0.02), bilinmeyen);
-		ALPHA = a;
+		a *= karanlik;
+		vec3 kara = mix(vec3(0.02, 0.03, 0.06), vec3(0.0, 0.0, 0.02), bilinmeyen);
+		float p = smoothstep(pus_bas, pus_son, length(v.xyz)) * pus;
+		ALPHA = 1.0 - (1.0 - a) * (1.0 - p);
+		ALBEDO = (kara * a * (1.0 - p) + pus_renk * p) / max(ALPHA, 0.0001);
 	}
 }
 """
@@ -103,6 +116,14 @@ func karanlik_ayarla(p: Vector3, uzak: float, gece: float) -> void:
 	m.set_shader_parameter("merkez", Vector2(p.x, p.z))
 	m.set_shader_parameter("uzak", uzak)
 	m.set_shader_parameter("gece", gece)
+
+# Uzak pusu (kameradan uzaklığa göre); renk gökyüzünün ufuk rengidir.
+func pus_ayarla(renk: Color, guc: float, bas: float, son: float) -> void:
+	var m: ShaderMaterial = (_mi.mesh as QuadMesh).material
+	m.set_shader_parameter("pus_renk", renk)
+	m.set_shader_parameter("pus", guc)
+	m.set_shader_parameter("pus_bas", bas)
+	m.set_shader_parameter("pus_son", son)
 
 const R_DEKOR := 100.0      # ağaç ve direkler bu yarıçapta, ışıklar R_OYUNCU içinde çizilir
 
@@ -186,7 +207,7 @@ func guncelle() -> void:
 		_isin_yay(k[0], k[1], k[2])
 	_img.set_data(_w, _h, false, Image.FORMAT_RG8, _d)
 	_tex.update(_img)
-	_mi.visible = acik
+	(_mi.mesh as QuadMesh).material.set_shader_parameter("karanlik", 1.0 if acik else 0.0)
 
 func _isaretle(p: Vector3) -> void:
 	var k := _idx(p)

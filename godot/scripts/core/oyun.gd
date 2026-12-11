@@ -223,6 +223,8 @@ var mes: Dictionary = {}        # meslek durumu (meslek.gd)
 var meslek: RefCounted
 var borc: Dictionary = {}       # babanın tefeci borcu {ana, taksit, kacirilan}
 var borc_k: RefCounted
+var tic_k: RefCounted
+var tic: Dictionary = {}          # ticaret durumu (ticaret.gd)
 var akl: Dictionary = {}        # aklama durumu (aklama.gd)
 var aklama_k: RefCounted
 var ittifak: Dictionary = {}   # aile -> ittifak bitiş zamanı (rakip.gd)
@@ -321,6 +323,8 @@ func kur(h: Node3D) -> void:
 	mes = meslek.yeni()
 	borc_k = load("res://scripts/core/borc.gd").new(self)
 	borc = borc_k.yeni()
+	tic_k = load("res://scripts/core/ticaret.gd").new(self)
+	tic = tic_k.yeni()
 	aklama_k = load("res://scripts/core/aklama.gd").new(self)
 	akl = aklama_k.yeni()
 	gerginlik = load("res://scripts/core/gerginlik.gd").new(self)
@@ -1139,7 +1143,7 @@ func yol_adi() -> String:
 			haracli += 1
 	if haracli > 0 or yol_k.kotu() >= 25.0:
 		return "Suç yolu"
-	if sahip >= 3:
+	if sahip >= 3 or float(tic.get("kar", 0.0)) >= 150.0:
 		return "Tüccar"
 	if sahip >= 1:
 		return "İşletmeci"
@@ -1528,7 +1532,7 @@ func _saat() -> void:
 # ---------- kayıt / yükleme ----------
 func durum_al() -> Dictionary:
 	return {"t": t, "temiz": temiz, "kirli": kirli, "bolge": bolge, "ofke": ofke, "ittifak": ittifak, "adamlar": adamlar, "gorevler": gorevler,
-		"isy": isy, "arama": arama, "oyuncu_silah": oyuncu_silah, "defter": defter, "sayac": _sayac, "uyeler": uyeler, "uid": _uid, "pid": _pid, "ziyaret": ziyaret, "gozlem": gozlem, "muhbir": muhbir, "ajan_sogutma": ajan_sogutma, "profil": profil, "vardiya": vardiya, "kira_borc": kira_borc, "ev": _ev, "zf": zf, "son": son, "arac": arac, "mes": mes, "borc": borc, "akl": akl, "pol": pol, "gerg": gerg, "fk": fk, "yol": yol, "kis": kis, "pazar": pazar, "isler": isler, "kara": kara, "sil": sil, "yet": yet, "aile": aile, "un": un, "nuf": nuf, "kotu": kotu, "kaz": kaz, "hqb": hqb, "koz": koz, "mir": mir, "acilis": acilis, "gaz": gaz, "firsat": firsat, "kal": kasa_def, "om": oda_mob, "gy": giysi}
+		"isy": isy, "arama": arama, "oyuncu_silah": oyuncu_silah, "defter": defter, "sayac": _sayac, "uyeler": uyeler, "uid": _uid, "pid": _pid, "ziyaret": ziyaret, "gozlem": gozlem, "muhbir": muhbir, "ajan_sogutma": ajan_sogutma, "profil": profil, "vardiya": vardiya, "kira_borc": kira_borc, "ev": _ev, "zf": zf, "son": son, "arac": arac, "mes": mes, "borc": borc, "akl": akl, "pol": pol, "gerg": gerg, "fk": fk, "yol": yol, "kis": kis, "pazar": pazar, "isler": isler, "kara": kara, "sil": sil, "yet": yet, "aile": aile, "un": un, "nuf": nuf, "kotu": kotu, "kaz": kaz, "hqb": hqb, "koz": koz, "mir": mir, "acilis": acilis, "gaz": gaz, "firsat": firsat, "kal": kasa_def, "om": oda_mob, "gy": giysi, "tc": tic}
 
 func durum_yukle(d: Dictionary) -> void:
 	_kal_kapali = true
@@ -1588,6 +1592,7 @@ func durum_yukle(d: Dictionary) -> void:
 	kasa_def = d.get("kal", {"ay": {}, "son": []})
 	oda_mob = d.get("om", {})
 	giysi = d.get("gy", {})
+	tic = d.get("tc", tic_k.yeni())
 	_kal_kapali = false
 	firsat = d.get("firsat", firsat_k.yeni())
 	acilis = d.get("acilis", {"daire": true, "calisti": true})
@@ -1608,7 +1613,7 @@ func durum_yukle(d: Dictionary) -> void:
 # Eski kayıtlarda sonradan eklenen alanlar yoktur: varsayılanlarıyla doldur.
 func _eksikleri_tamamla() -> void:
 	var KY := preload("res://scripts/core/kayitlar.gd")
-	for c in [[mes, meslek.yeni()], [borc, borc_k.yeni()], [akl, aklama_k.yeni()], [pol, polis.yeni()], [mir, miras_k.yeni()],
+	for c in [[tic, tic_k.yeni()], [mes, meslek.yeni()], [borc, borc_k.yeni()], [akl, aklama_k.yeni()], [pol, polis.yeni()], [mir, miras_k.yeni()],
 			[yol, yol_k.yeni()], [kis, kis_k.yeni()], [isler, isler_k.yeni()], [yet, yet_k.yeni()], [aile, aile_k.yeni()],
 			[un, un_k.yeni()], [nuf, nuf_k.yeni()], [kotu, kotu_k.yeni()], [koz, koz_k.yeni()], [firsat, firsat_k.yeni()], [gaz, gaz_k.yeni()],
 			[kasa_def, {"ay": {}, "son": []}], [zf, {"kampanya": 0.0, "durust_ay": 0, "hakim_ay": 0}],
@@ -1671,6 +1676,7 @@ func _gun() -> void:
 	polis.gun()
 	sabika_k.gun()
 	yol_k.gun()
+	tic_k.gun()
 	isl.gunluk()
 	kara_k.gun()
 	ilgi_k.gun()
@@ -1690,7 +1696,7 @@ func _gun() -> void:
 		if r["sahip"]:
 			if r.get("kira_mi", false):
 				_kira_gun(i, r)
-			yasal(w * 1.5 / 7.0 * isl.carpan(i) * yol_k.yasal_carpan() * maxf(0.3, 1.0 + aile_k.etki("gelir_mesru")), "İşletme geliri · " + str(harita.yerler[i]["ad"]))
+			yasal(w * 1.5 / 7.0 * isl.carpan(i) * yol_k.yasal_carpan() * tic_k.gelir_carpan(i) * maxf(0.3, 1.0 + aile_k.etki("gelir_mesru")), "İşletme geliri · " + str(harita.yerler[i]["ad"]))
 			continue
 		if not r["haracli"]:
 			continue

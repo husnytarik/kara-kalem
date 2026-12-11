@@ -45,7 +45,7 @@ func ihmal_gun(r: Dictionary) -> int:
 	return _gun() - int(r.get("ugrama", _gun()))
 
 func mal_bedeli(i: int) -> int:
-	return int(ceil(o.haftalik(i) * 0.8 * (100.0 - o.isy[i].get("stok", 100.0)) / 100.0))
+	return int(ceil(o.haftalik(i) * 0.8 * (100.0 - o.isy[i].get("stok", 100.0)) / 100.0 * (1.0 - o.tic_k.indirim(i))))
 
 func mal_al(i: int, carp: float = 1.0) -> Dictionary:
 	var r: Dictionary = o.isy[i]

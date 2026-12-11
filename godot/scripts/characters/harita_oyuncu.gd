@@ -7,7 +7,7 @@ var hiz := 9.0                       # m/s (oyun hızıyla çarpılır)
 var _yol := PackedVector3Array()
 var _govde: Node3D
 var _model: Node3D                   # animasyonlu karakter (karakter_model.gd); yoksa çubuk adam
-const BOY := 5.0                     # haritada yukarıdan görünür olsun diye büyük (gerçek 1.8 m)
+const BOY := 1.75                    # gerçek boy; haritada her şey 1 birim = 1 metre
 var _cizgi: MeshInstance3D
 var _im := ImmediateMesh.new()
 var _isaret: MeshInstance3D
@@ -18,22 +18,22 @@ func _ready() -> void:
 	add_child(_govde)
 	var km: Node3D = load("res://scripts/characters/karakter_model.gd").new()
 	_govde.add_child(km)
-	if km.kur("res://assets/characters/base/BaseCharacter.glb", BOY):
+	if km.kur("res://assets/characters/lowpoly/Karakter_LowPoly.glb", BOY, false):
 		_model = km
 	else:
 		km.queue_free()
 		_govde.add_child(load("res://scripts/core/cubuk.gd").kisi(Color(0.85, 0.2, 0.15)))
-		_govde.scale = Vector3.ONE * 3.0   # yukarıdan görünür olsun
+		_govde.scale = Vector3.ONE
 	var halka := MeshInstance3D.new()
 	var tor := TorusMesh.new()
-	tor.inner_radius = 3.8
-	tor.outer_radius = 4.0
+	tor.inner_radius = 1.0
+	tor.outer_radius = 1.12
 	tor.rings = 40
 	tor.ring_segments = 6
 	tor.material = _renk(Color(0.9, 0.75, 0.3, 0.9), true)
 	halka.mesh = tor
 	halka.scale = Vector3(1, 0.25, 1)
-	halka.position.y = 0.2
+	halka.position.y = 0.12
 	add_child(halka)
 	_cizgi = MeshInstance3D.new()
 	_cizgi.mesh = _im
@@ -43,8 +43,8 @@ func _ready() -> void:
 	_isaret = MeshInstance3D.new()
 	var ic := CylinderMesh.new()
 	ic.top_radius = 0.0
-	ic.bottom_radius = 2.0
-	ic.height = 5.0
+	ic.bottom_radius = 0.7
+	ic.height = 1.8
 	ic.material = _renk(Color(0.95, 0.85, 0.3), true)
 	_isaret.mesh = ic
 	_isaret.top_level = true

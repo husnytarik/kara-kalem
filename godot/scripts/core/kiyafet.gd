@@ -42,6 +42,11 @@ const KATALOG := {
 		{"id": "taba", "ad": "Taba ayakkabı", "parca": "BC_Shoes", "renk": Color(0.52, 0.30, 0.13), "fiyat": 0}],
 }
 
+# yeni low-poly karakterdeki karşılıkları (kravat mesh'i yok); BaseCharacter (dövüş) BC_ adlarını kullanır
+const YENI := {"BC_Hat": "Sapka_Fotr", "BC_Cap": "Sapka_Kasket", "BC_Jacket": "Ceket", "BC_Vest": "Yelek", "BC_Shirt": "Gomlek", "BC_Pants": "Pantolon", "BC_Shoes": "Ayakkabi"}
+# giysi görünürken altındaki gövde parçası gizlenir (içinden çıkmasın)
+const ORTER := {"Gomlek": ["Vucut_Govde", "Vucut_Kollar"], "Pantolon": ["Vucut_Kalca", "Vucut_Bacaklar"], "Ayakkabi": ["Vucut_Ayaklar"]}
+
 static var _mat := {}   # "mesh/yüzey/renk" -> malzeme
 
 static func secili(giysi: Dictionary, yuva: String) -> Dictionary:
@@ -58,11 +63,21 @@ static func uygula(model: Node, giysi: Dictionary) -> void:
 		var sec := secili(giysi, yuva)
 		for ad in PARCALAR[yuva]:
 			var mi := model.find_child(ad, true, false) as MeshInstance3D
+			if mi == null and YENI.has(ad):
+				mi = model.find_child(YENI[ad], true, false) as MeshInstance3D
 			if mi == null:
 				continue
 			mi.visible = ad == sec["parca"]
 			if mi.visible:
 				_boya(mi, ad, sec["renk"])
+	for giysi_ad in ORTER:
+		var g := model.find_child(giysi_ad, true, false) as MeshInstance3D
+		if g == null:
+			continue
+		for alt in ORTER[giysi_ad]:
+			var v := model.find_child(alt, true, false) as MeshInstance3D
+			if v != null:
+				v.visible = not g.visible
 
 static func _boya(mi: MeshInstance3D, ad: String, renk: Color) -> void:
 	for i in mi.mesh.get_surface_count():
@@ -74,7 +89,7 @@ static func _boya(mi: MeshInstance3D, ad: String, renk: Color) -> void:
 			if ad != "BC_Jacket" and ad != "BC_Vest":
 				continue
 			c = renk.darkened(0.35)
-		var anahtar := "%s/%d/%s" % [ad, i, c.to_html()]
+		var anahtar := "%d/%d/%s" % [mi.mesh.get_instance_id(), i, c.to_html()]
 		if not _mat.has(anahtar):
 			var m := asil.duplicate() as StandardMaterial3D
 			m.albedo_color = c

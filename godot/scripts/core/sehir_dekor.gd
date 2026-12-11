@@ -192,9 +192,9 @@ const ESYA := [   # [parça adı, olasılık (yüzde dilimi), kaydırma m, yol �
 	["Prop_FireAlarmBox", 4, 2.8, false], ["Prop_BarberPole", 2, 3.2, false], ["Prop_StreetClock", 2, 3.4, false],
 	["Prop_UtilityPole", 3, 1.2, false], ["Prop_ManholeCover", 8, 0.0, true]]
 
-# Karakterler haritada iri (5 m) olduğu için eşyalar da gerçek boyundan büyük çizilir.
-const ESYA_BUYUT := 2.3
-const ESYA_BUYUT_OZEL := {"Prop_UtilityPole": 1.5, "Prop_StreetClock": 1.8, "Prop_Newsstand": 1.8, "Prop_ManholeCover": 1.5}
+# Eşyalar gerçek boyunda çizilir (1 birim = 1 metre).
+const ESYA_BUYUT := 1.0
+const ESYA_BUYUT_OZEL := {}
 
 # [yol ekseni noktası, yarım asfalt, dışa bakan birim vektör] — en yakın yol; yoksa boş.
 func _en_yakin_yol(m: Vector2) -> Array:

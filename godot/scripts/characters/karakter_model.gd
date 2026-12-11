@@ -48,10 +48,17 @@ func kur(yol: String, boy: float = 1.8, ek_klasor: bool = true) -> bool:
 	model = ps.instantiate()
 	add_child(model)
 	if boy > 0.0:
-		var a: Variant = _kutu(model, Transform3D.IDENTITY)
-		if a != null and (a as AABB).size.y > 0.01:
-			model.scale = Vector3.ONE * (boy / (a as AABB).size.y)
-			model.position.y = -(a as AABB).position.y * model.scale.y
+		var kafa := model.find_child("Vucut_Kafa", true, false) as MeshInstance3D
+		var goz := _goz_yuksekligi(model)
+		if kafa != null:   # low-poly karakter: göz kemiği yok, boy başın tepesinden (şapka hariç)
+			model.scale = Vector3.ONE * (boy / kafa.get_aabb().end.y)
+		elif goz > 0.01:   # iskeletten ölç: gizli silah mesh'leri kutuyu bozuyordu (karakter büyük ve havada çıkıyordu)
+			model.scale = Vector3.ONE * (boy / (goz * 1.07))
+		else:
+			var a: Variant = _kutu(model, Transform3D.IDENTITY)
+			if a != null and (a as AABB).size.y > 0.01:
+				model.scale = Vector3.ONE * (boy / (a as AABB).size.y)
+				model.position.y = -(a as AABB).position.y * model.scale.y
 	model.rotation.y = yuz_donus
 	oynatici = _bul_oynatici(model)
 	if oynatici == null:
@@ -69,6 +76,23 @@ func kur(yol: String, boy: float = 1.8, ek_klasor: bool = true) -> bool:
 	_silah = model.find_child("WP_*", true, false)
 	preload("res://scripts/core/kiyafet.gd").uygula(model, {})   # varsayılan kıyafet
 	return true
+
+# En yüksek kemiğin (göz) ayak tabanından yüksekliği, model biriminde; iskelet yoksa 0.
+func _goz_yuksekligi(kok: Node) -> float:
+	var l := kok.find_children("*", "Skeleton3D", true, false)
+	if l.is_empty():
+		return 0.0
+	var sk: Skeleton3D = l[0]
+	var xf := Transform3D.IDENTITY
+	var q: Node = sk
+	while q != null and q != kok:
+		if q is Node3D:
+			xf = (q as Node3D).transform * xf
+		q = q.get_parent()
+	var en := 0.0
+	for i in sk.get_bone_count():
+		en = maxf(en, (xf * sk.get_bone_global_rest(i)).origin.y)
+	return en
 
 func _kutu(n: Node, xf: Transform3D) -> Variant:
 	var sonuc: Variant = null
@@ -206,7 +230,7 @@ func hareket(hiz: float) -> void:
 	if ad != _simdi or not oynatici.is_playing():
 		_simdi = ad
 		_oyna(ad, 0.2)
-	oynatici.speed_scale = clampf(oran, 0.5, 1.8) if genel != "idle" else 1.0
+	oynatici.speed_scale = clampf(oran, 0.5, 1.8 if var_mi("kos") else 2.2) if genel != "idle" else 1.0
 
 # Yüzü verilen yöne (dünya, xz) çevirir; -Z ileri kabul edilir.
 func bak(yon: Vector3, delta: float, hiz: float = 10.0) -> void:

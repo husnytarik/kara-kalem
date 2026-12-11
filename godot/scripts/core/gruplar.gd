@@ -13,7 +13,8 @@ const GORUS_AV := 45.0     # rakip/polis seni bu mesafeden fark eder (m)
 const GUVENLI := 45.0      # evin çevresinde bu yarıçapta kimse sana bulaşamaz (m)
 const SECIM := 5.0         # tıklama/üzerine gelme yarıçapı (m)
 const Sakinler := preload("res://scripts/core/sakinler.gd")
-const Cubuk := preload("res://scripts/core/cubuk.gd")
+const Sakin := preload("res://scripts/characters/sakin.gd")
+const Stil := preload("res://scripts/core/mahalle_stil.gd")
 const SIVIL_AD := ["Esnaf", "İşçiler", "Pazarcılar", "Denizciler", "Komşular", "Yolcular", "Çocuklar", "Tüccar"]
 const POLIS_AD := ["Devriye", "Karakol Ekibi", "Bekçiler"]
 const KARARGAH := {"marchetti": "Marchetti Family", "obrien": "Murphy's Tavern", "tammany": "City Hall", "moran": "North Side Garage", "genna": "Genna Olive Oil Co.", "tong": "Hip Sing Tong"}
@@ -327,11 +328,12 @@ func _gorsel_kur(g: Dictionary) -> void:
 	g["dugum"] = n
 	var l := Label3D.new()
 	l.font_size = 44
-	l.pixel_size = 0.07
+	l.pixel_size = 0.00045
+	l.fixed_size = true   # ekranda sabit boy: yakınlaşınca dev yazı olmasın
 	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	l.no_depth_test = true
 	l.outline_size = 0
-	l.position.y = 11.0
+	l.position.y = 4.0
 	l.font = Tema.yazi_tipi()
 	l.modulate = Color("1c1710")
 	l.render_priority = 2
@@ -341,18 +343,19 @@ func _gorsel_kur(g: Dictionary) -> void:
 	pl.shaded = false
 	pl.render_priority = 1
 	pl.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR
-	pl.position.y = 11.0
+	pl.position.y = 4.0
 	n.add_child(pl)
 	g["plaka"] = pl
 	if g["tur"] == "sivil":
 		l.visibility_range_end = 110.0
 		l.font_size = 36
-		l.pixel_size = 0.05
+		l.pixel_size = 0.00036
 		pl.visibility_range_end = 110.0
 	else:
 		l.visibility_range_end = 400.0
 		pl.visibility_range_end = 400.0
 	pl.pixel_size = l.pixel_size
+	pl.fixed_size = true
 	n.add_child(l)
 	g["etiket"] = l
 	var halka := MeshInstance3D.new()
@@ -380,14 +383,32 @@ func _kisileri_yenile(g: Dictionary) -> void:
 			c.queue_free()
 	var goster := mini(g["kisi"], 6)
 	for k in goster:
-		var m: Node3D = Cubuk.kisi(_renk(g))
+		var m: Node3D = Sakin.olustur()
+		m.giydir(_kilik(g))
+		m.yone_don = true
 		m.set_meta("kisi", true)
 		var a := TAU * k / maxf(goster, 1.0)
-		var r := 0.0 if goster == 1 else 2.4
+		var r := 0.0 if goster == 1 else 0.9
 		m.position = Vector3(cos(a) * r, 0.0, sin(a) * r)
-		m.scale = Vector3.ONE * 3.2
+		m.rotation.y = randf() * TAU if goster == 1 else atan2(-m.position.x, -m.position.z)   # birbirine dönük dururlar
 		n.add_child(m)
 	g["gorunen"] = g["kisi"]
+
+# Sivil mahallesinin kılığında; polis üniforma rengiyle; ekipler kendi renginin koyusunda takım elbiseyle.
+func _kilik(g: Dictionary) -> Dictionary:
+	var p: Vector3 = g["pos"]
+	var k: Dictionary = Stil.kilik(harita.bolge_at(p))
+	if g["tur"] == "sivil":
+		return k
+	if g["tur"] == "polis":
+		return {"sapka": "kasket", "sapka_renk": "121a33", "ceket": "1b2748", "gomlek": "8a9ac0", "pantolon": "141c36", "ayakkabi": "0d0d0e"}
+	var renk: Color = _renk(g)
+	k["sapka"] = "fotr"
+	k["sapka_renk"] = renk.darkened(0.6).to_html(false)
+	k["ceket"] = renk.darkened(0.35).to_html(false)
+	k["yelek"] = ""
+	k["pantolon"] = renk.darkened(0.7).to_html(false)
+	return k
 
 func etiket_yazi(g: Dictionary) -> String:
 	if g.has("sakin"):
@@ -741,7 +762,7 @@ func isinla(o: Vector3, n: Vector3) -> Dictionary:
 	for g in liste:
 		if not (g["dugum"] as Node3D).visible:
 			continue
-		var p: Vector3 = (g["pos"] as Vector3) + Vector3(0, 3.0, 0)
+		var p: Vector3 = (g["pos"] as Vector3) + Vector3(0, 1.0, 0)
 		var t := maxf((p - o).dot(n), 0.0)
 		var uz := p.distance_to(o + n * t)
 		if uz < en_uz:

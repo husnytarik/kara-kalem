@@ -5,7 +5,7 @@ extends Node3D
 const MAKS_MESAFE := 300.0   # en uzak yakınlaşma (eskiden 800)
 
 var hedef: Node3D
-var mesafe := 110.0
+var mesafe := 55.0
 var _pitch := -1.0
 var _kayma := Vector3.ZERO
 var _serbest := false          # WASD ile kaydırınca kamera olduğu yerde kalır
@@ -14,10 +14,10 @@ var _kam: Camera3D
 var _son := 0
 var _poz := Vector3.ZERO      # yumuşatılmış kamera odağı
 var _poz_hazir := false
-var _mes := 110.0             # yumuşatılmış mesafe
+var _mes := 55.0             # yumuşatılmış mesafe
 var harita_modu := false      # mahalle görünümü: yüksek, dik, açı kilitli
 var _onc_pitch := -1.0
-var _onc_mesafe := 110.0
+var _onc_mesafe := 55.0
 var _geri := false
 const HARITA_PITCH := -1.45   # ~83 derece
 const HARITA_MESAFE := 300.0
@@ -61,7 +61,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		_pitch = clampf(_pitch - e.relative.y * 0.004, -1.5, -0.35)
 	elif e is InputEventMouseButton and e.pressed:
 		if e.button_index == MOUSE_BUTTON_WHEEL_UP:
-			mesafe = maxf(160.0 if harita_modu else 25.0, mesafe * 0.9)
+			mesafe = maxf(160.0 if harita_modu else 10.0, mesafe * 0.9)
 		elif e.button_index == MOUSE_BUTTON_WHEEL_DOWN:
 			mesafe = minf(MAKS_MESAFE, mesafe * 1.1)
 	elif e is InputEventKey and e.pressed and e.keycode == KEY_C:
