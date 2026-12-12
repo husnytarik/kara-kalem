@@ -25,6 +25,9 @@ var _y: Image
 var _r: Image
 var _mi: MeshInstance3D
 var _govde: StaticBody3D
+var _su: MeshInstance3D
+
+const SU_Y := 0.22   # su yüzeyi (harita.gd SU_ESIK = 0.3'ün az altı: kıyı çizgisi yürünebilir sınırda kalır)
 
 const Yukleme := preload("res://scripts/ui/yukleme.gd")
 
@@ -63,6 +66,9 @@ func _kur() -> void:
 	if _govde != null:
 		_govde.queue_free()
 		_govde = null
+	if _su != null:
+		_su.queue_free()
+		_su = null
 	_y = Image.load_from_file(yukseklik_yolu)
 	_r = Image.load_from_file(renk_yolu)
 	if _y == null:
@@ -109,6 +115,18 @@ func _kur() -> void:
 	_mi.mesh = mesh
 	_mi.add_to_group("zemin")
 	add_child(_mi)
+	# Su yüzeyi: tüm araziyi örten düz levha; karada zeminin altında kalır, yalnızca çukurlarda (göl, nehir) görünür.
+	var pm := PlaneMesh.new()
+	pm.size = Vector2(genislik, derinlik)
+	var sm := ShaderMaterial.new()
+	sm.shader = load("res://assets/environment/shaders/su.gdshader")
+	pm.material = sm
+	_su = MeshInstance3D.new()
+	_su.name = "Su"
+	_su.mesh = pm
+	_su.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_su.position = Vector3(x0 + genislik * 0.5, SU_Y, z0 + derinlik * 0.5)
+	add_child(_su)
 	if not Engine.is_editor_hint():
 		_govde = StaticBody3D.new()
 		var cs := CollisionShape3D.new()

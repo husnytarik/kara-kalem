@@ -48,6 +48,47 @@ const EYLEM := {
 	"dinlen": {"ad": "Biraz uzan", "ucret": 0.0, "dk": 60, "d": {"yorgun": -12.0, "stres": -8.0}, "oz": {}},
 }
 
+# Yemek menüsü: mekân türüne göre genel ama çeşitli tabaklar. [ad, ücret, dk, {ihtiyaç: değişim}, açılış saati, kapanış saati]
+const MENU := {
+	"lokanta": [
+		["Kahvaltı tabağı (yumurta, sucuk, kızarmış ekmek)", 6.0, 30, {"aclik": -55.0, "yorgun": -5.0}, 6, 11],
+		["Sandviç ve kahve", 5.0, 20, {"aclik": -40.0, "yorgun": -4.0}, 0, 24],
+		["Günün çorbası ve ekmek", 4.0, 25, {"aclik": -35.0}, 0, 24],
+		["Köfte ve patates püresi", 9.0, 35, {"aclik": -65.0, "stres": -3.0}, 11, 24],
+		["Biftek ve kızarmış patates", 15.0, 45, {"aclik": -80.0, "stres": -8.0}, 11, 24],
+		["Elmalı turta ve kahve", 4.0, 20, {"aclik": -18.0, "sikinti": -8.0, "stres": -4.0}, 0, 24],
+	],
+	"sarkuteri": [
+		["Pastırmalı çavdar sandviç", 5.0, 20, {"aclik": -45.0}, 0, 24],
+		["Turşu ve simit", 2.0, 10, {"aclik": -20.0}, 0, 24],
+		["Mercimek çorbası", 4.0, 25, {"aclik": -35.0, "stres": -3.0}, 0, 24],
+		["Füme balık tabağı", 8.0, 30, {"aclik": -55.0}, 0, 24],
+	],
+	"meyhane": [
+		["Et güveci", 8.0, 40, {"aclik": -60.0, "stres": -4.0}, 11, 24],
+		["Sosis ve lahana turşusu", 6.0, 30, {"aclik": -50.0}, 0, 24],
+		["Kızarmış tavuk", 10.0, 40, {"aclik": -65.0, "stres": -5.0}, 11, 24],
+		["Kuruyemiş tabağı", 3.0, 15, {"aclik": -15.0, "sikinti": -10.0}, 0, 24],
+	],
+	"otel": [
+		["Otel kahvaltısı", 10.0, 40, {"aclik": -60.0, "stres": -8.0}, 6, 11],
+		["Öğle tabağı (çorba ve ana yemek)", 12.0, 45, {"aclik": -70.0, "stres": -5.0}, 11, 17],
+		["Kulüp sandviç", 8.0, 25, {"aclik": -45.0}, 0, 24],
+		["Akşam menüsü (üç tabak)", 22.0, 75, {"aclik": -90.0, "stres": -15.0, "sikinti": -10.0}, 17, 24],
+		["Çay ve kurabiye", 5.0, 25, {"aclik": -15.0, "stres": -10.0}, 14, 19],
+	],
+	"et": [
+		["Izgara pirzola", 11.0, 40, {"aclik": -70.0, "stres": -4.0}, 0, 24],
+		["Ciğer ve soğan", 6.0, 30, {"aclik": -55.0}, 0, 24],
+		["Etli sandviç", 5.0, 20, {"aclik": -45.0}, 0, 24],
+	],
+	"soda": [
+		["Sosisli sandviç", 3.0, 15, {"aclik": -30.0}, 0, 24],
+		["Sandviç ve süt", 5.0, 20, {"aclik": -40.0}, 0, 24],
+		["Dondurmalı soda", 3.0, 15, {"aclik": -12.0, "sikinti": -15.0, "stres": -5.0}, 0, 24],
+	],
+}
+
 var oyun: Node
 var _son_t := 0
 var _son_taninma := 0
@@ -456,8 +497,42 @@ func eylemler(i: int) -> Array:
 		l.append("ilac")
 	return l
 
+func _menu_tur(i: int) -> String:
+	var ad := _isim(i)
+	if ad.contains("hotel"):
+		return "otel"
+	if ad.contains("tavern") or ad.contains("sailors"):
+		return "meyhane"
+	if ad.contains("deli"):
+		return "sarkuteri"
+	if ad.contains("butcher"):
+		return "et"
+	if ad.contains("soda"):
+		return "soda"
+	return "lokanta"
+
+# Bu mekânın menüsü: [{ad, ucret, dk, d, acik, saat}]
+func yemekler(i: int) -> Array:
+	var sa: int = oyun.tarih()["saat"]
+	var l: Array = []
+	for m in MENU[_menu_tur(i)]:
+		var acik: bool = sa >= int(m[4]) and sa < int(m[5])
+		var saat := "" if (int(m[4]) == 0 and int(m[5]) == 24) else "%02d:00–%02d:00" % [m[4], m[5] % 24]
+		l.append({"ad": m[0], "ucret": m[1], "dk": m[2], "d": m[3], "oz": {}, "acik": acik, "saat": saat})
+	return l
+
+func ye(i: int, n: int) -> Dictionary:
+	var l: Array = yemekler(i)
+	if n < 0 or n >= l.size():
+		return oyun.hata("Böyle bir yemek yok.")
+	if not l[n]["acik"]:
+		return oyun.hata("Bu saatte %s servis edilmiyor (%s)." % [l[n]["ad"], l[n]["saat"]])
+	return _yap_e("yemek", l[n])
+
 func yap(id: String) -> Dictionary:
-	var e: Dictionary = EYLEM[id]
+	return _yap_e(id, EYLEM[id])
+
+func _yap_e(id: String, e: Dictionary) -> Dictionary:
 	var ucret: float = e["ucret"] * clampf(1.0 - 0.3 * oz("pazarlik"), 0.6, 1.4)
 	if oyun.temiz + oyun.kirli < ucret:
 		return oyun.hata("Para yetmiyor ($%d)." % int(ucret))

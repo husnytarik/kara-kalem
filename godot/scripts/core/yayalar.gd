@@ -11,7 +11,6 @@ const HUCRE := 8.0
 const Sakin := preload("res://scripts/characters/sakin.gd")
 const Stil := preload("res://scripts/core/mahalle_stil.gd")
 const ADLAR := ["Tom", "Frank", "Sal", "Jim", "Carl", "Ben", "Joe", "Sam", "Max", "Leo", "Nick", "Paul", "Ray", "Walt", "Mary", "Rose", "Ida", "Nell", "Grace", "Ruth", "Pearl", "Edna", "Lena", "Dora", "Vera"]
-const KADIN_ADLARI := ["Mary", "Rose", "Ida", "Nell", "Grace", "Ruth", "Pearl", "Edna", "Lena", "Dora", "Vera", "Nora", "Bridget", "Kathleen", "Eileen", "Rosa", "Lucia", "Carmela", "Gina", "Mei", "Lan", "Xiu", "Ying", "Anna", "Marie", "Zofia", "Hana"]
 const SOYADLAR := ["Moran", "Rossi", "Cohen", "Walsh", "Novak", "Keller", "Ortiz", "Byrne", "Hayes", "Lund", "Berg", "Pike", "Costa", "Doyle", "Fink", "Grady", "Ivanov", "Marsh", "Quinn", "Stone"]
 var _hov_etiket: Label3D
 var _hov_sure := 0.0
@@ -394,8 +393,8 @@ func _giydir(a: Dictionary, bid: String, st: Dictionary) -> void:
 	a["bolge"] = bid
 	var n: Node3D = a["n"]
 	var adlar: Array = st["ad"] if not (st["ad"] as Array).is_empty() else ADLAR
-	if not a["araba"]:   # elimizde yalnız erkek beden var: yayaya erkek adı
-		adlar = adlar.filter(func(x): return not KADIN_ADLARI.has(x))
+	if a["araba"]:   # sürücü adı erkek
+		adlar = adlar.filter(func(x): return not Sakin.kadin_mi(x))
 	var soylar: Array = st["soy"] if not (st["soy"] as Array).is_empty() else SOYADLAR
 	a["ad"] = "%s %s" % [adlar[randi() % adlar.size()], soylar[randi() % soylar.size()]]
 	if a["araba"]:
@@ -423,7 +422,9 @@ func _giydir(a: Dictionary, bid: String, st: Dictionary) -> void:
 			govde.add_child(tabela)
 			a["ad"] = ("Taksi · " if tip == "taksi" else "Polis · ") + String(a["ad"])
 		return
-	n.giydir(Stil.kilik(bid))
+	var kadin := Sakin.kadin_mi(a["ad"])
+	n.cins_degistir("k" if kadin else "e")
+	n.giydir(Stil.kadin_kilik(bid) if kadin else Stil.kilik(bid))
 
 # Yağmurda yayaların çoğu şemsiye açar.
 func _semsiye(a: Dictionary, yagmur: bool) -> void:

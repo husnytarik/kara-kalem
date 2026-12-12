@@ -28,8 +28,23 @@ const YER := {
 	"hilltop": {"tutun": 1.45, "kumas": 1.35, "kahve": 1.3},
 	"goldcoast": {"tutun": 1.5, "kumas": 1.45, "sebze": 1.35},
 }
-const MAKAS := 0.92            # satarken fiyatın bu kadarı alınır
-const ETKI_BIRIM := 0.025      # her birim alım/satım o mahallede fiyatı bu kadar oynatır
+const MAKAS := 0.92            # defterdeki tahmini satış çarpanı (gerçek fiyat alıcıya ve güvene bağlı)
+const IKRAM := 25              # bir dükkânla tanışmanın bedeli
+const GUVEN_MAX := 100.0
+const HAT_MIN_GUVEN := 25.0    # tedarikçiyle hat kurmak için gereken güven
+const KAMYONET_FIYAT := 1200
+const KAMYONET_KAP := 70
+const HAT_MAX := 3
+const HAT_MAAS := 8            # günlük şoför/adam masrafı
+const HAT_YAKIT := 5           # günlük yakıt (mesafeyle artar)
+const ADAM_YUK := 6            # yanındaki her boştaki adam taşıma kapasitesini bu kadar artırır (en çok 3 adam)
+# Hangi dükkân türü hangi malı alır (kendi sattığı malı almaz).
+const TALEP := {
+	"esnaf": ["erzak", "sebze", "kahve", "hirdavat", "tutun"],
+	"eglence": ["kahve", "tutun", "erzak", "sebze"],
+	"luks": ["tutun", "kumas", "kahve", "erzak"],
+	"atolye": ["hirdavat", "kumas", "erzak"],
+}
 const EL_KAPASITE := 12
 const ARABA_KAPASITE := {"ford": 40, "buick": 55, "packard": 70}
 const EV_DEPO := 40
@@ -46,10 +61,17 @@ func _init(oyun: Node) -> void:
 	rng = oyun.rng
 
 static func yeni() -> Dictionary:
-	return {"yuk": {}, "depo": {}, "maliyet": {}, "dalga": {}, "etki": {}, "gorulen": {}, "kar": 0.0, "sevkiyatci": false, "sevk_gun": 0}
+	return {"yuk": {}, "depo": {}, "maliyet": {}, "dalga": {}, "etki": {}, "gorulen": {}, "kar": 0.0, "sevkiyatci": false, "sevk_gun": 0,
+		"tanis": {}, "gunluk": {}, "hatlar": []}
 
 func _d() -> Dictionary:
-	return o.tic
+	var T: Dictionary = o.tic
+	for k in ["tanis", "gunluk"]:   # eski kayıtlar
+		if not T.has(k):
+			T[k] = {}
+	if not T.has("hatlar"):
+		T["hatlar"] = []
+	return T
 
 func _gun() -> int:
 	return o.t / o.DAY
@@ -97,9 +119,10 @@ func toplam(yer: String) -> int:
 
 func kapasite() -> int:
 	var tip: String = o.arac.get("tip", "")
+	var taban := EL_KAPASITE
 	if tip != "" and o.arac_k.surulur():
-		return int(ARABA_KAPASITE.get(tip, 40))
-	return EL_KAPASITE
+		taban = int(ARABA_KAPASITE.get(tip, 40))
+	return taban + ADAM_YUK * mini(3, o.bos_adamlar().size())
 
 func depo_kapasite() -> int:
 	var n := EV_DEPO
@@ -122,42 +145,215 @@ func _koy(yer: String, mal: String, n: int) -> void:
 	else:
 		_d()[yer][mal] = s
 
-func al(bolge: String, mal: String, n: int) -> Dictionary:
-	n = mini(n, kapasite() - toplam("yuk"))
+# ---------- tanışma, tedarikçi ve alıcı dükkânlar ----------
+# Mal artık yalnızca dükkânlarda alınır/satılır: önce içeri girip tanışmak gerekir.
+func _bolge(i: int) -> String:
+	return String(o.harita.yerler[i]["bolge"])
+
+func ticaret_dukkani(i: int) -> bool:
+	return o.isy.has(i) and not o.isy[i].get("bos", false) and not o.isy[i]["sahip"] and mal_turu(i) != ""
+
+func tanis_var(i: int) -> bool:
+	return _d()["tanis"].has(str(i))
+
+func guven(i: int) -> float:
+	return float(_d()["tanis"].get(str(i), {}).get("guven", 0.0))
+
+func _guven_ekle(i: int, d: float) -> void:
+	var k := str(i)
+	if _d()["tanis"].has(k):
+		_d()["tanis"][k]["guven"] = clampf(guven(i) + d, 0.0, GUVEN_MAX)
+		_d()["tanis"][k]["son"] = _gun()
+
+func tanis_ol(i: int) -> Dictionary:
+	if not ticaret_dukkani(i):
+		return o.hata("Burayla ticaret yapılmaz.")
+	if tanis_var(i):
+		return o.hata("Zaten tanışıyorsunuz.")
+	if not o.harcama(IKRAM, "temiz", "Tanışma ikramı"):
+		return o.hata("İkram için %s lazım." % o.para(IKRAM))
+	_d()["tanis"][str(i)] = {"guven": 10.0, "son": _gun()}
+	o.degisti.emit()
+	return o.tamam("%s sahibiyle tanıştın. Güveni kazandıkça daha çok mal ve daha iyi fiyat verir." % o.harita.yerler[i]["ad"])
+
+# Dükkânın o günkü stok/talep kotası (gün değişince yenilenir).
+func _gunluk(i: int) -> Dictionary:
+	var G: Dictionary = _d()["gunluk"]
+	var k := str(i)
+	if not G.has(k) or int(G[k]["g"]) != _gun():
+		var gv := guven(i)
+		var tur: String = o.isy[i]["tur"]
+		G[k] = {"g": _gun(), "stok": mini(40, 8 + int(gv / 4.0)), "talep": mini(16, 4 + int(gv / 8.0) + (3 if tur == "luks" else 0)), "satilan": 0}
+	return G[k]
+
+func stok(i: int) -> int:
+	return int(_gunluk(i)["stok"])
+
+func talep_kalan(i: int) -> int:
+	return int(_gunluk(i)["talep"]) - int(_gunluk(i)["satilan"])
+
+func alici_mi(i: int, mal: String) -> bool:
+	if not ticaret_dukkani(i) or mal_turu(i) == mal:
+		return false
+	return mal in TALEP.get(o.isy[i]["tur"], [])
+
+# Tedarikçiden alış: mahalle fiyatı artı aracı payı, güvenle düşer.
+func alis_fiyat(i: int) -> float:
+	var m := mal_turu(i)
+	return snappedf(fiyat(_bolge(i), m) * (1.08 - guven(i) * 0.0012), 0.1)
+
+# Alıcının ödeyeceği: mahalle fiyatı, güvene göre %85..100, o gün çok satıldıkça düşer.
+func alici_fiyat(i: int, mal: String) -> float:
+	var doy: float = 1.0 - 0.03 * float(_gunluk(i)["satilan"])
+	return snappedf(fiyat(_bolge(i), mal) * (0.85 + minf(0.15, guven(i) * 0.0015)) * maxf(0.7, doy), 0.1)
+
+func dukkandan_al(i: int, n: int) -> Dictionary:
+	if not ticaret_dukkani(i) or not tanis_var(i):
+		return o.hata("Önce bu dükkânla tanışmalısın.")
+	var mal := mal_turu(i)
+	var gv := guven(i)
+	n = mini(n, mini(stok(i), kapasite() - toplam("yuk")))
+	if gv < 20.0:
+		n = mini(n, 6)   # yabancıya az mal verilir
 	if n <= 0:
-		return o.hata("Daha fazla taşıyamazsın (%d/%d)." % [toplam("yuk"), kapasite()])
-	var birim := fiyat(bolge, mal)
-	var bedel := ceilf(birim * n)
+		if stok(i) <= 0:
+			return o.hata("Bugünlük mal bitti, yarın gel.")
+		return o.hata("Daha fazla taşıyamazsın (%d/%d). Araç ya da adam gerek." % [toplam("yuk"), kapasite()])
+	var bedel := ceilf(alis_fiyat(i) * n)
 	if not o.harcama(bedel, "temiz", "Mal alımı"):
 		return o.hata("Temiz para yetmiyor (%s)." % o.para(bedel))
 	var eldeki: int = adet("yuk", mal) + adet("depo", mal)
 	var T: Dictionary = _d()
 	T["maliyet"][mal] = (float(T["maliyet"].get(mal, 0.0)) * eldeki + bedel) / float(eldeki + n)
 	_koy("yuk", mal, n)
-	_oynat(bolge, mal, n)
-	gor(bolge)
+	_gunluk(i)["stok"] = stok(i) - n
+	_guven_ekle(i, 1.5)
 	o.degisti.emit()
 	return o.tamam("%d %s aldın (%s)." % [n, MALLAR[mal]["ad"], o.para(bedel)])
 
-func sat(bolge: String, mal: String, n: int) -> Dictionary:
-	n = mini(n, adet("yuk", mal))
+func dukkana_sat(i: int, mal: String, n: int) -> Dictionary:
+	if not alici_mi(i, mal) or not tanis_var(i):
+		return o.hata("Bu dükkân senden bunu almaz ya da tanışmadınız.")
+	n = mini(n, mini(adet("yuk", mal), talep_kalan(i)))
 	if n <= 0:
-		return o.hata("Üstünde bu maldan yok.")
-	var gelir := floorf(satis_fiyat(bolge, mal) * n)
+		if adet("yuk", mal) <= 0:
+			return o.hata("Üstünde bu maldan yok.")
+		return o.hata("Bugünlük ihtiyaçları doldu. Başka dükkâna ya da yarına.")
+	var gelir := 0.0
+	var G := _gunluk(i)
+	for _k in n:
+		gelir += alici_fiyat(i, mal)
+		G["satilan"] = int(G["satilan"]) + 1
+	gelir = floorf(gelir)
 	var kar: float = gelir - float(_d()["maliyet"].get(mal, 0.0)) * n
 	_koy("yuk", mal, -n)
 	o.kal("Mal satışı")
 	o.temiz += gelir
-	o.akl["yasal"] += maxf(0.0, kar)   # yalnızca kâr yasal kazanç sayılır (al-sat döngüsüyle şişmesin)
+	o.akl["yasal"] += maxf(0.0, kar)   # yalnızca kâr yasal kazanç sayılır
 	_d()["kar"] = float(_d()["kar"]) + kar
-	_oynat(bolge, mal, -n)
-	gor(bolge)
+	_guven_ekle(i, 1.5)
 	o.degisti.emit()
 	return o.tamam("%d %s sattın: %s (%s %s)." % [n, MALLAR[mal]["ad"], o.para(gelir), "kâr" if kar >= 0.0 else "zarar", o.para(absf(kar))])
 
-func _oynat(bolge: String, mal: String, n: int) -> void:
-	var k := bolge + "|" + mal
-	_d()["etki"][k] = float(_d()["etki"].get(k, 0.0)) + ETKI_BIRIM * n
+# Tanıdığın alıcılar: [[dükkân, fiyat, kalan talep]] fiyata göre sıralı.
+func alicilar(mal: String, bolge: String = "") -> Array:
+	var r: Array = []
+	for i in o.isy:
+		if alici_mi(i, mal) and tanis_var(i) and (bolge == "" or _bolge(i) == bolge):
+			r.append([i, alici_fiyat(i, mal), talep_kalan(i)])
+	r.sort_custom(func(a, b): return a[1] > b[1])
+	return r
+
+# ---------- dağıtım hattı: kamyonet + adam, tedarikçiden hedef mahalledeki alıcılara ----------
+func hat_kur(kaynak: int, hedef: String) -> Dictionary:
+	var T: Dictionary = _d()
+	if not ticaret_dukkani(kaynak) or not tanis_var(kaynak) or guven(kaynak) < HAT_MIN_GUVEN:
+		return o.hata("Hat için tedarikçinin güveni (%d) lazım." % int(HAT_MIN_GUVEN))
+	if T["hatlar"].size() >= HAT_MAX:
+		return o.hata("En çok %d hat işletebilirsin." % HAT_MAX)
+	if alicilar_hedef(mal_turu(kaynak), hedef).is_empty():
+		return o.hata("O mahallede bu malı alan tanıdığın dükkân yok.")
+	var bos: Array = o.bos_adamlar()
+	if bos.is_empty():
+		return o.hata("Hatta bir adam lazım ve boşta adamın yok.")
+	if not o.harcama(KAMYONET_FIYAT, "temiz", "Kamyonet"):
+		return o.hata("Kamyonet için %s lazım." % o.para(KAMYONET_FIYAT))
+	var a: Dictionary = bos[0]
+	for x in bos:
+		if o.beceri(x) < o.beceri(a):
+			a = x   # en az işe yarayan adamı şoför yap
+	a["gorev"] = "ticaret"
+	T["hatlar"].append({"kaynak": kaynak, "hedef": hedef, "adam": a["id"], "toplam": 0.0, "son": "Henüz sefer yok."})
+	o.degisti.emit()
+	return o.tamam("Hat kuruldu: %s → %s (şoför %s)." % [o.harita.yerler[kaynak]["ad"], o.harita.bolgeler[hedef]["ad"], a["ad"]])
+
+func alicilar_hedef(mal: String, bolge: String) -> Array:
+	return alicilar(mal, bolge)
+
+func hat_kapat(n: int) -> Dictionary:
+	var H: Array = _d()["hatlar"]
+	if n < 0 or n >= H.size():
+		return o.hata("Hat yok.")
+	var a: Dictionary = o.adam_bul(int(H[n]["adam"]))
+	if not a.is_empty():
+		a["gorev"] = ""
+	H.remove_at(n)
+	o.temiz += KAMYONET_FIYAT * 0.5
+	o.degisti.emit()
+	return o.tamam("Hat kapatıldı; kamyonet satıldı (%s)." % o.para(KAMYONET_FIYAT * 0.5))
+
+func _hat_gun() -> void:
+	var H: Array = _d()["hatlar"]
+	for n in range(H.size() - 1, -1, -1):
+		var h: Dictionary = H[n]
+		var src := int(h["kaynak"])
+		var mal := mal_turu(src)
+		var ad: String = o.harita.yerler[src]["ad"]
+		if o.adam_bul(int(h["adam"])).is_empty() or not ticaret_dukkani(src):
+			h["son"] = "Hat çalışmıyor (adam ya da dükkân yok)."
+			if o.adam_bul(int(h["adam"])).is_empty():
+				H.remove_at(n)
+			continue
+		var masraf: float = HAT_MAAS + HAT_YAKIT * (1.0 + o.harita.merkez(_bolge(src)).distance_to(o.harita.merkez(h["hedef"])) / 1500.0)
+		if not o.harcama(masraf, "temiz", "Dağıtım hattı masrafı"):
+			h["son"] = "Masraf için para yok, sefer yapılamadı."
+			continue
+		var yuk: int = mini(KAMYONET_KAP, stok(src))
+		var cep: float = o.temiz
+		while yuk > 0 and ceilf(alis_fiyat(src) * yuk) > cep:
+			yuk -= 1
+		if yuk <= 0:
+			h["son"] = "Tedarikçide mal ya da paran yok."
+			continue
+		var bedel := ceilf(alis_fiyat(src) * yuk)
+		o.harcama(bedel, "temiz", "Hat mal alımı")
+		_gunluk(src)["stok"] = stok(src) - yuk
+		var kayip := 0
+		if rng.randf() < 0.06:
+			kayip = int(yuk * 0.2)
+			yuk -= kayip
+		var gelir := 0.0
+		var kalan := yuk
+		for al_ in alicilar(mal, h["hedef"]):
+			var b: int = mini(kalan, int(al_[2]))
+			var G := _gunluk(int(al_[0]))
+			for _k in b:
+				gelir += alici_fiyat(int(al_[0]), mal)
+				G["satilan"] = int(G["satilan"]) + 1
+			kalan -= b
+			if b > 0:
+				_guven_ekle(int(al_[0]), 0.5)
+		gelir = floorf(gelir)
+		var elde := yuk - kalan
+		if kalan > 0:
+			gelir += floorf(alis_fiyat(src) * 0.5 * kalan)   # satılmayanı ucuza elden çıkarır
+		o.temiz += gelir
+		var kar: float = gelir - bedel - masraf
+		o.akl["yasal"] += maxf(0.0, kar)
+		_d()["kar"] = float(_d()["kar"]) + kar
+		h["toplam"] = float(h["toplam"]) + kar
+		_guven_ekle(src, 1.0)
+		h["son"] = "%d %s taşıdı, %d'i satıldı: %s %s%s" % [yuk + kayip, MALLAR[mal]["ad"], elde, "kâr" if kar >= 0.0 else "zarar", o.para(absf(kar)), (" · %d birim yolda kayboldu" % kayip) if kayip > 0 else ""]
 
 func aktar(mal: String, n: int, depoya: bool) -> Dictionary:
 	if not depo_basinda():
@@ -272,6 +468,10 @@ func gun() -> void:
 				var n := int(ceil(int(T[yer][m]) * b))
 				_koy(yer, m, -n)
 				o.kayit("%d %s %s çürüdü." % [n, MALLAR[m]["ad"], "üstünde" if yer == "yuk" else "depoda"], "warn")
+	for k in T["tanis"]:   # uzun süre uğramazsan güven yavaşça eriyor
+		if _gun() - int(T["tanis"][k]["son"]) > 10:
+			T["tanis"][k]["guven"] = maxf(0.0, float(T["tanis"][k]["guven"]) - 0.5)
+	_hat_gun()
 	if not T["sevkiyatci"]:
 		return
 	if _gun() - int(T["sevk_gun"]) >= 7:

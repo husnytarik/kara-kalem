@@ -132,7 +132,7 @@ func es_adaylari_uret() -> void:
 	var l: Array = []
 	var py: int = oyuncu_yas()
 	for i in 3:
-		var cins: String = "k" if rng.randf() < 0.75 else "e"
+		var cins: String = ("e" if oyun.profil.get("cins", "e") == "k" else "k") if rng.randf() < 0.75 else String(oyun.profil.get("cins", "e"))
 		var ad := _isim(cins)
 		l.append(_yeni_kisi("es", cins, ad_soyad(ad) if false else ad, clampi(py + rng.randi_range(-8, 3), 18, 55), _rastgele_oz(2, [])))
 	_a()["adaylar"] = l

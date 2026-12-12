@@ -35,7 +35,7 @@ func _ready() -> void:
 		if a.begins_with("--profil="):
 			var q := a.substr(9).split(",")
 			var pr := {"ad": q[4] if q.size() > 4 else "Test Adam", "yas": int(q[3]) if q.size() > 3 else 30,
-				"koken": q[0], "aile": q[1] if q.size() > 1 else "marchetti", "gecmis": q[2] if q.size() > 2 else "yok"}
+				"cins": q[5] if q.size() > 5 else "e", "koken": q[0], "aile": q[1] if q.size() > 1 else "marchetti", "gecmis": q[2] if q.size() > 2 else "yok"}
 			load("res://scripts/core/profil.gd").aktif = pr
 	_cevre()
 	Yukleme.nefes(0.05)
@@ -1523,9 +1523,24 @@ func _ekran_cek(arg: String) -> void:
 		elif p[1] == "palet":
 			_palet_uygula(int(p[2]))
 		elif p[1] == "pazar":
-			oyuncu.gir(oyun._ev)
-			print(oyun.tic_k.al("southside", "kumas", 5)["msg"])
-			arayuz.ticaret_ac()
+			var ti := -1
+			for i in oyun.isy:
+				if oyun.tic_k.ticaret_dukkani(i):
+					ti = i
+					break
+			oyun.temiz = 500.0
+			oyuncu.gir(ti)
+			print(oyun.tic_k.tanis_ol(ti)["msg"])
+			print(oyun.tic_k.dukkandan_al(ti, 5)["msg"])
+			if p.size() > 2 and p[2] == "defter":
+				arayuz.ticaret_ac()
+			else:
+				arayuz.bina_ac(ti)
+				if p.size() > 3 and p[3] == "uyari":
+					arayuz._sonuc_goster(oyun.satin_al(ti), "")
+				elif p.size() > 3:
+					arayuz._bina_sekme = p[3]
+					arayuz._yenile(true)
 		elif p[1] == "ben":
 			arayuz.ben_ac()
 		elif p[1] == "oda":   # --ekran=x.png,oda,masa=yazi,koltuk=club

@@ -11,7 +11,7 @@ const Yukleme := preload("res://scripts/ui/yukleme.gd")
 
 var _ana: Control
 var _kur: Control
-var _p := {"ad": "", "yas": 28, "koken": "havaalani", "aile": "marchetti", "gecmis": "yok"}
+var _p := {"ad": "", "cins": "e", "yas": 28, "koken": "havaalani", "aile": "marchetti", "gecmis": "yok"}
 var _ad_giris: LineEdit
 var _yas_etiket: Label
 var _koken_acik: Label
@@ -230,6 +230,14 @@ func _kur_kur() -> void:
 	sol.custom_minimum_size = Vector2(590, 0)
 	sol.add_theme_constant_override("separation", 8)
 	sc.add_child(sol)
+	var cins_satir := HBoxContainer.new()
+	cins_satir.add_theme_constant_override("separation", 12)
+	sol.add_child(cins_satir)
+	etiket(cins_satir, "Cinsiyet", 18, ALTIN)
+	var grup := ButtonGroup.new()
+	for c in [["e", "Erkek"], ["k", "Kadın"]]:
+		var kod: String = c[0]
+		_secim_dugmesi(cins_satir, c[1], grup, _p.get("cins", "e") == kod, func(): _cins_sec(kod)).custom_minimum_size = Vector2(120, 34)
 	etiket(sol, "Adın", 18, ALTIN)
 	var satir := HBoxContainer.new()
 	sol.add_child(satir)
@@ -309,8 +317,17 @@ func _devam() -> void:
 		Profil.yukle_basta = true
 		Yukleme.ac(get_tree()))
 
+# Ad rastgele üretilmişse cinsiyete uyanıyla değişir; elle yazılan ada dokunulmaz.
+func _cins_sec(c: String) -> void:
+	_p["cins"] = c
+	var ilk: String = str(_p["ad"]).get_slice(" ", 0)
+	if ilk == "" or Profil.ISIMLER_AD.has(ilk) or Profil.ISIMLER_KADIN.has(ilk):
+		_zar()
+	else:
+		_guncelle()
+
 func _zar() -> void:
-	_p["ad"] = Profil.rastgele_ad()
+	_p["ad"] = Profil.rastgele_ad(_p.get("cins", "e"))
 	_ad_giris.text = _p["ad"]
 	_guncelle()
 
@@ -367,7 +384,7 @@ func _guncelle() -> void:
 func _basla() -> void:
 	var ad: String = _p["ad"].strip_edges()
 	if ad == "":
-		ad = Profil.rastgele_ad()
+		ad = Profil.rastgele_ad(_p.get("cins", "e"))
 	var p := _p.duplicate()
 	p["ad"] = ad
 	Profil.aktif = p

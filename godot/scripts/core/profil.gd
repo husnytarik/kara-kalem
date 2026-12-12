@@ -2,7 +2,7 @@ extends RefCounted
 # Karakter profili: menüde seçilir, oyun.gd başlangıçta uygular. Hiçbir şey seçilmediyse (test/komut satırı)
 # varsayılan profil geçerlidir: eski davranışın aynısı.
 
-static var aktif: Dictionary = {}          # {ad, yas, koken, aile, gecmis}
+static var aktif: Dictionary = {}          # {ad, cins: e|k, yas, koken, aile, gecmis}
 static var yukle_slot := ""                # Devam Et ile seçilen yuva
 static var yukle_basta := false            # ana menüden "Devam Et" ile açıldı: kayıt dosyası yüklenecek
 
@@ -46,10 +46,11 @@ const GECMISLER := {
 }
 
 const ISIMLER_AD := ["Tommy", "Vincent", "Frank", "Jack", "Eddie", "Sam", "Danny", "Walter", "Louie", "Henry", "Mickey", "Charlie", "Joe", "Nick", "Paul", "Artie"]
+const ISIMLER_KADIN := ["Rose", "Mary", "Grace", "Ruth", "Pearl", "Edna", "Lena", "Dora", "Vera", "Clara", "Nora", "Lucia", "Hazel", "Mabel", "Stella", "Florence"]
 const ISIMLER_SOYAD := ["Romano", "Callahan", "Novak", "Weiss", "Santoro", "Doyle", "Kovacs", "Brennan", "Moretti", "Hayes", "Lombardi", "Fischer", "Reilly", "Costa", "Walsh", "Berg"]
 
 static func varsayilan() -> Dictionary:
-	return {"ad": "Sen", "yas": 30, "koken": "havaalani", "aile": "marchetti", "gecmis": "yok"}
+	return {"ad": "Sen", "cins": "e", "yas": 30, "koken": "havaalani", "aile": "marchetti", "gecmis": "yok"}
 
 # Oyuncunun ailesinin adı: elle yazılmadıysa soyadından türer ("Romano Ailesi").
 static func aile_adi(p: Dictionary) -> String:
@@ -61,8 +62,9 @@ static func aile_adi(p: Dictionary) -> String:
 		return "%s Ailesi" % parca[parca.size() - 1]
 	return "Senin Ailen"
 
-static func rastgele_ad() -> String:
-	return "%s %s" % [ISIMLER_AD[randi() % ISIMLER_AD.size()], ISIMLER_SOYAD[randi() % ISIMLER_SOYAD.size()]]
+static func rastgele_ad(cins: String = "e") -> String:
+	var l: Array = ISIMLER_KADIN if cins == "k" else ISIMLER_AD
+	return "%s %s" % [l[randi() % l.size()], ISIMLER_SOYAD[randi() % ISIMLER_SOYAD.size()]]
 
 static func al() -> Dictionary:
 	if aktif.is_empty():

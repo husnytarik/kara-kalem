@@ -49,8 +49,102 @@ const ORTER := {"Gomlek": ["Vucut_Govde", "Vucut_Kollar"], "Pantolon": ["Vucut_K
 
 static var _mat := {}   # "mesh/yüzey/renk" -> malzeme
 
+# ---------- cinsiyet ----------
+const MODEL := {"e": "res://assets/characters/lowpoly/Karakter_LowPoly.glb", "k": "res://assets/characters/lowpoly/Kadin_LowPoly.glb"}
+const BOY := {"e": 1.75, "k": 1.65}
+
+# ---------- kadın gardırobu ----------
+const KADIN_YUVALAR := ["k_elbise", "k_manto", "k_sapka", "k_sac", "k_kolye", "k_ayakkabi"]
+const KADIN_AD := {"k_elbise": "Elbise", "k_manto": "Manto", "k_sapka": "Şapka", "k_sac": "Saç", "k_kolye": "Kolye", "k_ayakkabi": "Ayakkabı"}
+const KADIN_KATALOG := {
+	"k_elbise": [
+		{"id": "gunduz_petrol", "ad": "Petrol gündüz elbisesi", "tip": "gunduz", "renk": "2f5560", "fiyat": 0},
+		{"id": "gunduz_gul", "ad": "Gül kurusu gündüz elbisesi", "tip": "gunduz", "renk": "955252", "fiyat": 0},
+		{"id": "gunduz_yesil", "ad": "Yeşil gündüz elbisesi", "tip": "gunduz", "renk": "3f5934", "fiyat": 0},
+		{"id": "bluz_kahve", "ad": "Krem bluz, kahve etek", "tip": "calisan", "renk": "d3c9ab", "etek": "4a3022", "fiyat": 0},
+		{"id": "bluz_lacivert", "ad": "Krem bluz, lacivert etek", "tip": "calisan", "renk": "d3c9ab", "etek": "202c4c", "fiyat": 0},
+		{"id": "flapper_siyah", "ad": "Siyah flapper", "tip": "flapper", "renk": "17171c", "fiyat": 0},
+		{"id": "flapper_bordo", "ad": "Bordo flapper", "tip": "flapper", "renk": "68181b", "fiyat": 0},
+		{"id": "flapper_zumrut", "ad": "Zümrüt flapper", "tip": "flapper", "renk": "155040", "fiyat": 0}],
+	"k_manto": [
+		{"id": "yok", "ad": "Mantosuz", "renk": "", "fiyat": 0},
+		{"id": "bordo", "ad": "Bordo manto", "renk": "531d20", "fiyat": 0},
+		{"id": "lacivert", "ad": "Lacivert manto", "renk": "1e2e48", "fiyat": 0},
+		{"id": "siyah", "ad": "Siyah manto", "renk": "1d1c1f", "fiyat": 0}],
+	"k_sapka": [
+		{"id": "cloche_kahve", "ad": "Kahve cloche", "tip": "cloche", "renk": "5a4c3a", "fiyat": 0},
+		{"id": "cloche_bordo", "ad": "Bordo cloche", "tip": "cloche", "renk": "5e1e22", "fiyat": 0},
+		{"id": "cloche_siyah", "ad": "Siyah cloche", "tip": "cloche", "renk": "1c1b1e", "fiyat": 0},
+		{"id": "tuy", "ad": "Tüylü saç bandı", "tip": "tuy", "renk": "", "fiyat": 0},
+		{"id": "yok", "ad": "Şapkasız", "tip": "", "renk": "", "fiyat": 0}],
+	"k_sac": [
+		{"id": "kut", "ad": "Küt saç", "fiyat": 0},
+		{"id": "topuz", "ad": "Topuz", "fiyat": 0}],
+	"k_kolye": [
+		{"id": "yok", "ad": "Kolyesiz", "fiyat": 0},
+		{"id": "inci", "ad": "İnci kolye", "fiyat": 0}],
+	"k_ayakkabi": [
+		{"id": "siyah", "ad": "Siyah bantlı ayakkabı", "renk": "151214", "fiyat": 0},
+		{"id": "kahve", "ad": "Kahverengi ayakkabı", "renk": "3d2112", "fiyat": 0},
+		{"id": "krem", "ad": "Krem ayakkabı", "renk": "b8a888", "fiyat": 0}],
+}
+
+static func yuvalar(cins: String) -> Array:
+	return KADIN_YUVALAR if cins == "k" else YUVALAR.filter(func(y): return y != "kravat")   # modelde kravat mesh'i yok
+
+static func yuva_ad(yuva: String) -> String:
+	return KADIN_AD.get(yuva, YUVA_AD.get(yuva, yuva))
+
+static func katalog(yuva: String) -> Array:
+	return KADIN_KATALOG[yuva] if KADIN_KATALOG.has(yuva) else KATALOG[yuva]
+
+# Kadın modelini giydirir. g: {tip: "gunduz"|"calisan"|"flapper", renk, etek, manto (renk; "" yok),
+# sapka: "cloche"|"tuy"|"", sapka_renk, sac: "kut"|"topuz", kolye: bool, ayakkabi}
+static func kadin_uygula(model: Node, g: Dictionary) -> void:
+	var tip: String = g.get("tip", "gunduz")
+	var manto: String = g.get("manto", "")
+	var sapka: String = g.get("sapka", "")
+	var sac: String = "kut" if sapka != "" else String(g.get("sac", "kut"))   # şapka ve bant küt saça göre
+	var goster := {   # mesh adı -> renk ("" = kendi rengi); listede olmayan giysi gizlenir
+		"Corap": "", "Ayakkabi": g.get("ayakkabi", "151214"),
+		"Sac_Kut" if sac == "kut" else "Sac_Topuz": "",
+	}
+	if manto != "":
+		goster["Manto"] = manto
+		goster["Etek"] = g.get("etek", g.get("renk", "3a2a20"))
+	elif tip == "calisan":
+		goster["Bluz"] = g.get("renk", "d3c9ab")
+		goster["Etek"] = g.get("etek", "4a3022")
+	elif tip == "flapper":
+		goster["Elbise_Flapper"] = g.get("renk", "17171c")
+	else:
+		goster["Elbise_Gunduz"] = g.get("renk", "2f5560")
+	if sapka == "cloche":
+		goster["Sapka_Cloche"] = g.get("sapka_renk", "5a4c3a")
+	elif sapka == "tuy":
+		goster["Bant_Tuy"] = ""
+	if g.get("kolye", false) and manto == "":
+		goster["Kolye_Inci"] = ""
+	var flapper := goster.has("Elbise_Flapper")
+	for m in model.find_children("*", "MeshInstance3D", true, false):
+		var ad := String(m.name)
+		if ad.begins_with("Vucut_"):   # giysinin altındaki gövde gizlenir (içinden çıkmasın)
+			var gizli: Array = ["Vucut_Kalca", "Vucut_Ayaklar"] if flapper else ["Vucut_Govde", "Vucut_Kollar", "Vucut_Kalca", "Vucut_Uyluk", "Vucut_Ayaklar"]
+			m.visible = not gizli.has(ad)
+			continue
+		m.visible = goster.has(ad)
+		if m.visible and goster[ad] != "":
+			_boya(m, ad, Color(goster[ad]))
+
+static func _kadin_secim(giysi: Dictionary) -> Dictionary:
+	var el := secili(giysi, "k_elbise")
+	var sp := secili(giysi, "k_sapka")
+	return {"tip": el["tip"], "renk": el["renk"], "etek": el.get("etek", el["renk"]), "manto": secili(giysi, "k_manto")["renk"],
+		"sapka": sp["tip"], "sapka_renk": sp["renk"], "sac": secili(giysi, "k_sac")["id"],
+		"kolye": secili(giysi, "k_kolye")["id"] == "inci", "ayakkabi": secili(giysi, "k_ayakkabi")["renk"]}
+
 static func secili(giysi: Dictionary, yuva: String) -> Dictionary:
-	var l: Array = KATALOG[yuva]
+	var l: Array = katalog(yuva)
 	var id: String = giysi.get(yuva, "")
 	for s in l:
 		if s["id"] == id:
@@ -59,6 +153,9 @@ static func secili(giysi: Dictionary, yuva: String) -> Dictionary:
 
 # model: yüklenmiş karakter sahnesi. Parçaları olmayan modellerde hiçbir şey yapmaz.
 static func uygula(model: Node, giysi: Dictionary) -> void:
+	if model.find_child("Elbise_Flapper", true, false) != null:
+		kadin_uygula(model, _kadin_secim(giysi))
+		return
 	for yuva in YUVALAR:
 		var sec := secili(giysi, yuva)
 		for ad in PARCALAR[yuva]:

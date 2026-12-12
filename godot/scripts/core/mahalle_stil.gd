@@ -97,6 +97,42 @@ static func kilik(id: String) -> Dictionary:
 		"gomlek": sec.call(g["gomlek"]), "pantolon": sec.call(g["pantolon"]), "ayakkabi": sec.call(g["ayakkabi"]),
 	}
 
+# Kadın kılığı: mahallenin giysi renkleri; varlıklı semtte manto ve flapper, işçi mahallesinde bluz-etek ağır basar.
+const KADIN_TIP := {   # [flapper, manto, gündüz] olasılığı; kalanı bluz-etek
+	"goldcoast": [0.4, 0.35, 0.25], "hilltop": [0.12, 0.35, 0.45], "downtown": [0.18, 0.2, 0.42],
+	"flats": [0.0, 0.05, 0.25], "docks": [0.0, 0.08, 0.2], "stockyards": [0.0, 0.05, 0.2], "bridgeport": [0.02, 0.08, 0.3], "pilsen": [0.02, 0.1, 0.35],
+}
+const KADIN_TIP_VARSAYILAN := [0.07, 0.12, 0.45]
+
+static func kadin_kilik(id: String) -> Dictionary:
+	var renkler: Array = al(id)["giysi"]
+	var o: Array = KADIN_TIP.get(id, KADIN_TIP_VARSAYILAN)
+	var zengin: bool = id in ["goldcoast", "hilltop", "downtown"]
+	var sec := func(l: Array) -> String: return l[randi() % l.size()]
+	var s := randf()
+	var tip := "calisan"
+	var manto := ""
+	if s < float(o[0]):
+		tip = "flapper"
+	elif s < float(o[0]) + float(o[1]):
+		manto = sec.call(renkler)
+	elif s < float(o[0]) + float(o[1]) + float(o[2]):
+		tip = "gunduz"
+	var sapka := ""
+	if tip == "flapper":
+		sapka = "tuy" if randf() < 0.8 else ""
+	elif randf() < (0.75 if zengin else 0.3):
+		sapka = "cloche"
+	var ana: String = sec.call(renkler)
+	return {
+		"tip": tip, "manto": manto, "sapka": sapka, "sapka_renk": sec.call(renkler),
+		"renk": sec.call(["d6d0c0", "c9bfa6", "b8ad98", "a8b8d0"]) if tip == "calisan" else ana,
+		"etek": sec.call(["3c291d", "2b2a2d", "202c4c", "4a4440", "55483a"]) if tip == "calisan" or manto == "" else sec.call(["2b2a2d", "3c291d"]),
+		"sac": "topuz" if tip == "calisan" and randf() < 0.6 else "kut",
+		"kolye": tip == "flapper" or (zengin and randf() < 0.2),
+		"ayakkabi": sec.call(["151214", "3d2112", "5a3a20"]),
+	}
+
 static func al(id: String) -> Dictionary:
 	var s: Dictionary = VARSAYILAN.duplicate()
 	if STIL.has(id):

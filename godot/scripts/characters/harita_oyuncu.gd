@@ -8,6 +8,8 @@ var _yol := PackedVector3Array()
 var _govde: Node3D
 var _model: Node3D                   # animasyonlu karakter (karakter_model.gd); yoksa çubuk adam
 const BOY := 1.75                    # gerçek boy; haritada her şey 1 birim = 1 metre
+const Kiyafet := preload("res://scripts/core/kiyafet.gd")
+var _cins := ""                      # modelin cinsiyeti (mirasçı değişince model de değişir)
 var _cizgi: MeshInstance3D
 var _im := ImmediateMesh.new()
 var _isaret: MeshInstance3D
@@ -16,14 +18,7 @@ var _giysi_iz := 0                   # üstündeki kıyafetin izi (oyun.giysi de
 func _ready() -> void:
 	_govde = Node3D.new()
 	add_child(_govde)
-	var km: Node3D = load("res://scripts/characters/karakter_model.gd").new()
-	_govde.add_child(km)
-	if km.kur("res://assets/characters/lowpoly/Karakter_LowPoly.glb", BOY, false):
-		_model = km
-	else:
-		km.queue_free()
-		_govde.add_child(load("res://scripts/core/cubuk.gd").kisi(Color(0.85, 0.2, 0.15)))
-		_govde.scale = Vector3.ONE
+	_model_kur(String(load("res://scripts/core/profil.gd").al().get("cins", "e")))
 	var halka := MeshInstance3D.new()
 	var tor := TorusMesh.new()
 	tor.inner_radius = 1.0
@@ -50,6 +45,21 @@ func _ready() -> void:
 	_isaret.top_level = true
 	_isaret.visible = false
 	add_child(_isaret)
+
+func _model_kur(cins: String) -> void:
+	_cins = cins
+	_giysi_iz = 0
+	if _model != null:
+		_model.queue_free()
+		_model = null
+	var km: Node3D = load("res://scripts/characters/karakter_model.gd").new()
+	_govde.add_child(km)
+	if km.kur(Kiyafet.MODEL[cins], Kiyafet.BOY[cins], false):
+		_model = km
+	else:
+		km.queue_free()
+		_govde.add_child(load("res://scripts/core/cubuk.gd").kisi(Color(0.85, 0.2, 0.15)))
+		_govde.scale = Vector3.ONE
 
 func _renk(c: Color, ismesiz: bool) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
@@ -117,9 +127,11 @@ func _process(delta: float) -> void:
 	if oyun != null and kalan >= 0.0:
 		oyun.arac_k.adim(global_position.distance_to(once))
 	global_position.y = harita.yuk(global_position.x, global_position.z)   # araziyi izle
+	if oyun != null and String(oyun.profil.get("cins", "e")) != _cins:   # kayıt yüklendi ya da mirasçı başa geçti
+		_model_kur(String(oyun.profil.get("cins", "e")))
 	if _model != null and oyun != null and oyun.giysi.hash() != _giysi_iz:
 		_giysi_iz = oyun.giysi.hash()
-		preload("res://scripts/core/kiyafet.gd").uygula(_model.model, oyun.giysi)
+		Kiyafet.uygula(_model.model, oyun.giysi)
 	if _model != null:
 		_model.hareket(global_position.distance_to(once) / maxf(delta, 0.0001) / (BOY / 1.8))
 	_isaret.visible = _yol.size() > 0

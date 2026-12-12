@@ -383,8 +383,10 @@ func _kisileri_yenile(g: Dictionary) -> void:
 			c.queue_free()
 	var goster := mini(g["kisi"], 6)
 	for k in goster:
-		var m: Node3D = Sakin.olustur()
-		m.giydir(_kilik(g))
+		# isimli sakin adına göre; sivil kalabalıkta üçte bir kadın; polis ve ekipler erkek
+		var kadin: bool = Sakin.kadin_mi(g["ad"]) if g.has("sakin") else (g["tur"] == "sivil" and (int(g["id"]) + k) % 3 == 0)
+		var m: Node3D = Sakin.olustur("k" if kadin else "e")
+		m.giydir(Stil.kadin_kilik(harita.bolge_at(g["pos"])) if kadin else _kilik(g))
 		m.yone_don = true
 		m.set_meta("kisi", true)
 		var a := TAU * k / maxf(goster, 1.0)

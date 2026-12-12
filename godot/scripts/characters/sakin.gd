@@ -4,8 +4,9 @@ extends Node3D
 # Yürüme/durma animasyonunu kendi yer değiştirmesinden seçer; görünmeyen ya da uzaktaki kişinin animasyonu durur.
 # Model +Z'ye bakar (yayalar ve gruplar da +Z'yi ileri sayar).
 
-const MODEL := "res://assets/characters/lowpoly/Karakter_LowPoly.glb"
-const BOY := 1.75
+const Kiyafet := preload("res://scripts/core/kiyafet.gd")
+# isimli sakinlerden kadın olanlar (unvan ya da ad)
+const KADIN_ADLARI := ["Mrs.", "Miss", "Lady", "Mama", "Nonna", "Auntie", "Sister", "Madame", "Rosa", "Annie", "Sarah", "Dora", "Edie", "Lily", "Stella", "Olga", "Gertie", "Mary", "Colette", "Agnes", "Marta", "Zdenka", "Rose", "Ida", "Nell", "Grace", "Ruth", "Pearl", "Edna", "Lena", "Vera", "Nora", "Bridget", "Kathleen", "Eileen", "Lucia", "Carmela", "Gina", "Mei", "Lan", "Xiu", "Ying", "Anna", "Marie", "Zofia", "Hana"]
 const YURU_HIZ := 1.3          # yürüme klibinin doğal yer hızı (m/s)
 const ANIM_MESAFE := 140.0     # kameradan bundan uzaktakiler donar
 const PARCALAR := ["Sapka_Fotr", "Sapka_Kasket", "Ceket", "Yelek", "Gomlek", "Pantolon", "Ayakkabi"]
@@ -13,10 +14,11 @@ const ORTER := {"Gomlek": ["Vucut_Govde", "Vucut_Kollar"], "Pantolon": ["Vucut_K
 const TENLER := ["c4957c", "d3a88c", "e0bca2", "b9866a", "c99d7e", "9c6c50", "6e4a36"]
 const SACLAR := ["3c291d", "17130f", "5a3c22", "8a6238", "2a2422", "9a9690", "6e2f18"]
 
-static var _lib: AnimationLibrary   # Idle/Walk: bütün kişiler ortak kullanır
+static var _lib := {}                # cins -> Idle/Walk kütüphanesi (aynı cinstekiler ortak kullanır)
 static var _mat := {}               # "malzeme/renk" -> boyanmış kopya
 
 var yone_don := false              # true: yürüdüğü yöne kendisi döner (yayalarda yönü yayalar.gd verir)
+var cins := "e"                     # "e" | "k"
 var _model: Node3D
 var _mi := {}                       # mesh adı -> MeshInstance3D
 var _ap: AnimationPlayer
@@ -24,25 +26,44 @@ var _klip := ""
 var _onceki := Vector3.INF
 var _hiz := 0.0
 
-static func olustur() -> Node3D:
+static func olustur(c: String = "e") -> Node3D:
 	var n: Node3D = load("res://scripts/characters/sakin.gd").new()
+	n.cins = c
 	n._kur()
 	return n
+
+static func kadin_mi(ad: String) -> bool:
+	return KADIN_ADLARI.has(ad.get_slice(" ", 0))
+
+# Aynı kişi gövde değiştirir (yaya yeniden kullanılırken).
+func cins_degistir(c: String) -> void:
+	if c == cins:
+		return
+	cins = c
+	var tut: Node3D = _model.get_parent()   # tutucu kalır (şemsiye ona takılı)
+	tut.remove_child(_model)
+	_model.queue_free()
+	_mi.clear()
+	_klip = ""
+	_model_kur(tut)
 
 func _kur() -> void:
 	var tut := Node3D.new()
 	add_child(tut)
-	_model = (load(MODEL) as PackedScene).instantiate()
+	_model_kur(tut)
+
+func _model_kur(tut: Node3D) -> void:
+	_model = (load(Kiyafet.MODEL[cins]) as PackedScene).instantiate()
 	tut.add_child(_model)
 	for m in _model.find_children("*", "MeshInstance3D", true, false):
 		_mi[String(m.name)] = m
 	var kafa: MeshInstance3D = _mi["Vucut_Kafa"]
-	_model.scale = Vector3.ONE * (BOY / kafa.get_aabb().end.y)
+	_model.scale = Vector3.ONE * (float(Kiyafet.BOY[cins]) / kafa.get_aabb().end.y)
 	_ap = _model.find_children("*", "AnimationPlayer", true, false)[0]
-	if _lib == null:
-		_lib = _kutuphane(_ap.get_animation_library(""))
+	if not _lib.has(cins):
+		_lib[cins] = _kutuphane(_ap.get_animation_library(""))
 	_ap.remove_animation_library("")
-	_ap.add_animation_library("", _lib)
+	_ap.add_animation_library("", _lib[cins])
 
 # Kopya kütüphane: döngü açık, gövdeyi ileri kaydıran kök hareketi sabit.
 static func _kutuphane(eski: AnimationLibrary) -> AnimationLibrary:
@@ -62,6 +83,13 @@ static func _kutuphane(eski: AnimationLibrary) -> AnimationLibrary:
 # g: {sapka: "fotr"|"kasket"|"", sapka_renk, ceket, yelek, gomlek, pantolon, ayakkabi, ten, sac, boy}
 # Renkler hex; ceket/yelek boşsa o parça giyilmez.
 func giydir(g: Dictionary) -> void:
+	if cins == "k":
+		Kiyafet.kadin_uygula(_model, g)
+	else:
+		_erkek_giydir(g)
+	_ten_sac(g)
+
+func _erkek_giydir(g: Dictionary) -> void:
 	var renk := {
 		"Sapka_Fotr": g.get("sapka_renk", "") if g.get("sapka", "") == "fotr" else "",
 		"Sapka_Kasket": g.get("sapka_renk", "") if g.get("sapka", "") == "kasket" else "",
@@ -79,8 +107,10 @@ func giydir(g: Dictionary) -> void:
 		for alt in ORTER[ust]:
 			if _mi.has(alt):
 				_mi[alt].visible = not (_mi.has(ust) and _mi[ust].visible)
+
+func _ten_sac(g: Dictionary) -> void:
 	var ten: String = g.get("ten", TENLER[randi() % TENLER.size()])
-	var sac: String = g.get("sac", SACLAR[randi() % SACLAR.size()])
+	var sac: String = g.get("sac_renk" if cins == "k" else "sac", SACLAR[randi() % SACLAR.size()])
 	for ad in _mi:
 		var m: MeshInstance3D = _mi[ad]
 		for i in m.mesh.get_surface_count():

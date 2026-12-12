@@ -898,6 +898,8 @@ func silah_ver(adam_id: int, silah: String) -> Dictionary:
 func gorev_durum(a: Dictionary) -> String:
 	if a["gorev"] == "":
 		return "Yanında, emrine hazır"
+	if a["gorev"] == "ticaret":
+		return "Dağıtım hattında şoför (mal taşıyor)"
 	for g in gorevler:
 		if g["adam"] != a["id"] and not (g["gorev"] == "sozlesme" and a["id"] in g.get("adamlar", [])):
 			continue
@@ -940,6 +942,22 @@ func haftalik(i: int) -> int:
 	var tt: Dictionary = TURLER[isy[i]["tur"]]
 	var b: Dictionary = bolge[y["bolge"]]
 	return int(round(tt["gelir"] * (0.5 + 0.25 * b["servet"]) * (0.6 + 0.4 * b["huzur"] / 100.0) * (0.6 if tezgah(i) else 1.0)))
+
+# İşletmenin sahibi (esnaf): mahallenin ad/soyadlarından, binaya göre sabit; kayda yazılır.
+func esnaf_ad(i: int) -> String:
+	if not isy.has(i):
+		return ""
+	var r: Dictionary = isy[i]
+	if r.get("sahip", false):
+		return profil.get("ad", "Sen")
+	if r.has("esnaf"):
+		return r["esnaf"]
+	var st: Dictionary = preload("res://scripts/core/mahalle_stil.gd").al(harita.yerler[i]["bolge"])
+	var adlar: Array = st["ad"] if not (st["ad"] as Array).is_empty() else ["Tom", "Frank", "Sal", "Joe", "Sam", "Max", "Ray", "Walt", "Mary", "Rose", "Ida", "Edna"]
+	var soylar: Array = st["soy"] if not (st["soy"] as Array).is_empty() else ["Moran", "Rossi", "Cohen", "Walsh", "Novak", "Keller", "Byrne", "Hayes", "Doyle", "Grady"]
+	var h: int = absi(hash("esnaf%d" % i))
+	r["esnaf"] = "%s %s" % [adlar[h % adlar.size()], soylar[(h / 97) % soylar.size()]]
+	return r["esnaf"]
 
 func kontrol(i: int) -> String:
 	if not isy.has(i):
