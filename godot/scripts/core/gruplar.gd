@@ -76,6 +76,9 @@ func _polis_ekle(ev: String) -> void:
 
 # Ailenin bu oyundaki karargâhı: kendi mahallesindeki özel bina (yoksa ilk bina).
 func _hq_bul(f: String) -> Vector3:
+	var hy: int = oyun.hq_yer(f)
+	if hy >= 0:
+		return harita.yerler[hy]["pos"]
 	var yerler: Array = _bolge_yerleri(oyun.hqb[f])
 	for i in yerler:
 		if harita.yerler[i]["ozel"]:

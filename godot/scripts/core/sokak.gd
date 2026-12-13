@@ -18,7 +18,6 @@ var _hiz := 1.0
 var _hud_kok: CanvasLayer
 var takip_id := 0
 var _takip_sure := 0.0
-var _onceki_hiz := 1.0
 var gorus: Node3D
 const Yukleme := preload("res://scripts/ui/yukleme.gd")
 var _adam_gorsel := {}   # adam id -> Node3D (haritada yürüyen adam)
@@ -275,6 +274,8 @@ func _ready() -> void:
 			print("baskin sonrasi arama ", oyun.arama, " kurulu ", oyun.pol["kurulu"])
 			print(oyun.polis.rusvet(300.0)["msg"])
 			arayuz.polis_ac()
+		elif a == "--ticari-testi":
+			_ticari_testi()
 		elif a == "--yoltest":
 			harita.yaya_test(60)
 			get_tree().quit()
@@ -375,6 +376,8 @@ func _ready() -> void:
 			_savas_testi(a.substr(8))
 		elif a == "--test":
 			_otomatik_test()
+		elif a == "--ist-testi":
+			load("res://scripts/core/ist_testi.gd").calistir(oyun, self)
 
 func _karsilasti(g: Dictionary) -> void:
 	match g["tur"]:
@@ -445,6 +448,8 @@ func takip_ver(g: Dictionary) -> void:
 
 # Binaya yürü; varınca içeri girip paneli aç.
 func bina_git(i: int) -> void:
+	if _kilitli_uyar(-1):
+		return
 	takip_birak()
 	oyuncu.git(harita.kapi_nokta(i, oyuncu.global_position))
 	_gir_bina = i
@@ -468,8 +473,10 @@ func firsat_git(e: Dictionary) -> void:
 	if oyuncu.iceride == i:
 		arayuz.bina_ac(i)
 		return
+	if _kilitli_uyar(-1):
+		return
+	bina_git(i)   # önce binadan çık, sonra paneli kapat (yoksa kapat bulunduğun binanın paneline döner)
 	arayuz.kapat()
-	bina_git(i)
 	hiz_ayarla(_hiz)
 	oyun.kayit("%s için yola çıktın (%s, yol ~%s)." % [oyun.firsat_k.ad(e), harita.yerler[i]["ad"], _yol_suresi(harita.yerler[i]["pos"])], "info")
 
@@ -485,8 +492,10 @@ func ise_git() -> Dictionary:
 			arayuz.bina_ac(i)
 			return oyun.hata(engel)
 		return oyun.meslek.mesai_baslat(i)
-	arayuz.kapat()
+	if _kilitli_uyar(-1):
+		return oyun.tamam()
 	bina_git(i)
+	arayuz.kapat()
 	if engel == "":
 		_mesai_hedef = i
 	hiz_ayarla(_hiz)
@@ -512,10 +521,22 @@ func _exit_tree() -> void:
 
 func modal_duraklat(ac: bool) -> void:
 	if ac:
-		_onceki_hiz = _hiz
 		Engine.time_scale = 0.0
 	else:
-		Engine.time_scale = _onceki_hiz
+		hiz_uygula()   # iç içe modallarda (diyalog + duraklat menüsü) sonuncusu kapanana dek durur
+
+# Zaman hızının tek kaynağı: modal/menü açıksa 0, oyuncu durdurduysa 0, uyku/beklemede UYKU_HIZ, yoksa seçili hız.
+var _durduruldu := false
+func hedef_hiz() -> float:
+	if arayuz.modal or _dur != null or _durduruldu:
+		return 0.0
+	if oyun.uyku_hedef >= 0:
+		return UYKU_HIZ
+	return _hiz
+
+func hiz_uygula() -> void:
+	if not savas_aktif:
+		Engine.time_scale = hedef_hiz()
 
 var savas_aktif := false
 
@@ -547,7 +568,7 @@ func savas_baslat(g: Dictionary, ceza: float, geri: Callable, tur_zorla: String 
 		arayuz.visible = true
 		_hud_kok.visible = true
 		onceki_kam.make_current()
-		Engine.time_scale = 0.0 if arayuz.modal else _hiz
+		hiz_uygula()
 		print("savas sonucu: ", sonuc)
 		ruh_olay(str(sonuc.get("sonuc", "")))
 		oyun.gaz_k.catisma_haber(sonuc)
@@ -572,10 +593,25 @@ func _duraklat_menu() -> void:
 		_dur = null
 		modal_duraklat(false))
 
+# Uyurken/beklerken/çalışırken yürünemez. Kendi bulunduğun binaya tıklamak (paneli açmak) serbest.
+var _kilit_uyari_t := 0
+func _kilitli_uyar(i: int) -> bool:
+	if oyun.uyku_hedef < 0 and oyun.vardiya.is_empty():
+		return false
+	if i >= 0 and i == oyuncu.iceride:
+		return false
+	var simdi := Time.get_ticks_msec()
+	if simdi - _kilit_uyari_t > 2500:
+		_kilit_uyari_t = simdi
+		var ne: String = "Uyuyorsun" if oyun.kis.get("uyuyor", false) else ("Çalışıyorsun" if not oyun.vardiya.is_empty() else "Bekliyorsun")
+		oyun.kayit("%s; şimdi dışarı çıkamazsın. (Bina panelinden kesebilirsin.)" % ne, "info")
+	return true
+
 func hiz_ayarla(v: float) -> void:
+	_durduruldu = v <= 0.0
 	if v > 0.0:
-		_hiz = v
-	Engine.time_scale = v
+		_hiz = v   # uyku/beklemede seçilen hız saklanır, uyku bitince geçer
+	hiz_uygula()
 
 var _yy: Node3D
 
@@ -598,11 +634,15 @@ func _unhandled_input(e: InputEvent) -> void:
 		var ik: int = _bs.ikon_isinla(e.position)   # bina simgesine tıklamak binaya tıklamakla aynı
 		var gt: Dictionary = gruplar.isinla(o, n) if ik < 0 else {}
 		if not gt.is_empty():
+			if _kilitli_uyar(-1):
+				return
 			_gir_bina = -1
 			takip_ver(gt)   # gruba tıkla: kovala, yetişince karşılaşma diyaloğu açılır
 			return
-		takip_birak()
 		var i: int = ik if ik >= 0 else harita.yer_isinla(o, n)
+		if _kilitli_uyar(i):
+			return
+		takip_birak()
 		if i >= 0:
 			if oyuncu.iceride == i:
 				arayuz.bina_ac(i)
@@ -630,12 +670,14 @@ func _unhandled_input(e: InputEvent) -> void:
 				arayuz.bina_ac(i2)
 	elif e is InputEventKey and e.pressed and not e.echo:
 		match e.keycode:
-			KEY_SPACE: Engine.time_scale = 0.0 if Engine.time_scale > 0.0 else _hiz
+			KEY_SPACE:
+				_durduruldu = not _durduruldu
+				hiz_uygula()
 			KEY_1: hiz_ayarla(1.0)
 			KEY_2: hiz_ayarla(2.0)
 			KEY_3: hiz_ayarla(4.0)
 			KEY_H:
-				if oyun._ev >= 0:
+				if oyun._ev >= 0 and not _kilitli_uyar(-1):
 					oyuncu.git(harita.kapi_nokta(oyun._ev, oyuncu.global_position))
 					_gir_bina = oyun._ev
 					_mesai_hedef = -1
@@ -660,11 +702,15 @@ func _unhandled_input(e: InputEvent) -> void:
 			KEY_K: arayuz.aile_ac()
 			KEY_P: arayuz.durum_ac()
 			KEY_ESCAPE:
-				if oyuncu.iceride >= 0:
-					oyuncu.cik()
-					arayuz.kapat()
+				if oyun.uyku_hedef >= 0 or not oyun.vardiya.is_empty():
+					if arayuz._sag.visible and oyun.uyku_hedef < 0:
+						arayuz.kapat()   # çalışırken panel kapanır ama binadan çıkılmaz
+					else:
+						_duraklat_menu()
 				elif arayuz._sag.visible:
-					arayuz.kapat()
+					arayuz.kapat()   # başka panel → bulunduğun binanın paneli → dışarı
+				elif oyuncu.iceride >= 0:
+					oyuncu.cik()
 				else:
 					_duraklat_menu()
 			KEY_F11:
@@ -725,9 +771,11 @@ func _bolge_altinda(fp: Vector2) -> String:
 
 func _bolge_ipucu_yaz(id: String) -> String:
 	var b: Dictionary = oyun.bolge[id]
-	var hk: String = oyun.hakim_of(id)
+	var hk: String = oyun.ist_k.hakim_gor(id)
 	var oz: Dictionary = oyun.bolge_ozet(id)
-	var s: String = "%s\nHakim: %s\n" % [harita.bolgeler[id]["ad"].to_upper(), oyun.hakim_ad(hk)]
+	var s: String = "%s\nHakim: %s\n" % [harita.bolgeler[id]["ad"].to_upper(), "bilinmiyor" if hk == "?" else oyun.hakim_ad(hk)]
+	if oyun.ist_k.seviye(id) < 2:
+		oz["diger"] = {}
 	s += "Yer: %d  (dükkân %d · konut %d · boş ilan %d)\n" % [oz["toplam"], oz["esnaf"], oz["konut"], oz["ilan"]]
 	var p: Array = []
 	if oz["sen"] > 0:
@@ -778,6 +826,7 @@ func _harita_modu_hover() -> void:
 	_bolge_ipucu.position = fp + Vector2(22, 18)
 
 const UYKU_HIZ := 24.0
+const GIR_PAY := 3.0   # binaya girmek için duvara en fazla bu kadar yaklaşmak gerekir (m)
 var _uyku_acik := false
 var _bina_dur := false   # binadayken oyun duraklatılır (mesai sürerken hariç)
 
@@ -843,8 +892,9 @@ func _isik_guncelle() -> void:
 		harita.get_meta("bina_model").gece_ayarla(gece)
 	var km: float = kamera.sinema["mesafe"] if sinemada else kamera._mes
 	var yakin: float = 1.0 - 0.6 * _sis_g   # sisli havada pus yaklaşır
-	gorus.pus_ayarla(_ufuk, 0.0 if _harita_modu else 1.0, (km + 70.0) * yakin, (km + 280.0) * yakin)
-	harita.get_meta("dekor").kirp(gorus.cizilir, gorus.R_OYUNCU, gorus.R_DEKOR, gece > 0.01)   # kendi içinde karelere yayılır
+	var gunduz: float = 1.0 - gece          # gündüz pus çok daha uzakta başlar
+	gorus.pus_ayarla(_ufuk, 0.0 if _harita_modu else 1.0, (km + 120.0 + 130.0 * gunduz) * yakin, (km + 420.0 + 380.0 * gunduz) * yakin)
+	harita.get_meta("dekor").kirp(gorus.cizilir, gorus.r_oyuncu, gorus.R_DEKOR * gorus.r_oyuncu / gorus.R_OYUNCU, gece > 0.01)   # kendi içinde karelere yayılır
 	var simdi := Time.get_ticks_msec()   # gerçek süre: oyun duraklasa da güncellenir
 	if simdi - _isik_son < 330:
 		return
@@ -853,7 +903,7 @@ func _isik_guncelle() -> void:
 		harita.set_meta("isik_gorur", gorus.isik_yanar)
 	if harita.has_meta("bina_model"):
 		# mesafe kameranın baktığı yerden: sinematik ve kaydırılan kamera karakterden uzakta olabilir
-		harita.get_meta("bina_model").guncelle(kamera.global_position, gorus.cizilir, 420.0 if sinemada else 180.0)
+		harita.get_meta("bina_model").guncelle(kamera.global_position, gorus.cizilir, 420.0 if sinemada else lerpf(260.0, 180.0, gece))
 
 func _process(delta: float) -> void:
 	_isik_guncelle()
@@ -864,14 +914,15 @@ func _process(delta: float) -> void:
 	var uy: bool = oyun.uyku_hedef >= 0
 	if uy != _uyku_acik:
 		_uyku_acik = uy
-		Engine.time_scale = UYKU_HIZ if uy else _hiz
+		hiz_uygula()
 	var bd: bool = oyuncu.iceride >= 0 and oyun.vardiya.is_empty() and not savas_aktif and not uy
 	if bd != _bina_dur:
 		_bina_dur = bd
 		for n in [gruplar, gorus, get_node_or_null("Yayalar"), get_node("Yayalar").trafik]:
 			if n != null:
 				n.set_process(not bd)
-	if _gir_bina >= 0 and oyuncu.iceride < 0 and arayuz.yakin_bina(_gir_bina):
+	# kapıya varınca gir: binaya 3 m kala ya da yürüyüş bittiğinde (kapı noktası biraz uzakta kalabilir)
+	if _gir_bina >= 0 and oyuncu.iceride < 0 and (arayuz.yakin_bina(_gir_bina, GIR_PAY) or (oyuncu.vardi() and arayuz.yakin_bina(_gir_bina))):
 		oyuncu.gir(_gir_bina)
 		arayuz.bina_ac(_gir_bina)
 		if _gir_bina == _mesai_hedef:
@@ -932,6 +983,9 @@ func _process(delta: float) -> void:
 		_gh = {}
 		gh = {}
 		i = -1
+	if get_viewport().gui_get_hovered_control() != null:   # fare bir panelin/düğmenin üstünde: arkadaki bina/grup sayılmaz
+		gh = {}
+		i = -1
 	# tıklanabilir şeyin üstünde: bina hattı + el imleci
 	var tikla_i: int = -1 if (arayuz.modal or savas_aktif) else (i if gh.is_empty() else -1)
 	_bs.vurgula(tikla_i)
@@ -948,7 +1002,7 @@ func _process(delta: float) -> void:
 		_oy_etiket.text = yz
 		var w: float = load("res://scripts/ui/tema.gd").yazi_tipi().get_string_size(yz, HORIZONTAL_ALIGNMENT_LEFT, -1, _oy_etiket.font_size).x
 		_oy_plaka.texture = load("res://scripts/core/gruplar.gd")._plaka_tex(int(w) + 40, int(_oy_etiket.font_size * 1.55), Color("c9a14a"))
-	oyuncu.kilitli = not oyun.vardiya.is_empty()
+	oyuncu.kilitli = not oyun.vardiya.is_empty() or oyun.uyku_hedef >= 0   # çalışırken/uyurken/beklerken yürüyemezsin
 	if not gh.is_empty():
 		_ipucu.text = "%s — %s" % [gruplar.etiket_yazi(gh), gh["durum"]]
 	elif i >= 0:
@@ -1058,6 +1112,61 @@ func _savas_testi(tur: String, oto: bool = true) -> void:
 	g["kisi"] = 5
 	await get_tree().process_frame
 	savas_baslat(g, 1.0, func(s): print("TEST sonuc: ", s), tur, oto)
+
+func _ticari_testi() -> void:
+	oyun.temiz = 50000.0
+	oyun.kirli = 20000.0
+	var bul := func(tur: String) -> int:
+		for k in oyun.isy:
+			var r: Dictionary = oyun.isy[k]
+			if r["tur"] == tur and not r["sahip"] and not r.get("bos", false):
+				return k
+		return -1
+	var e: int = bul.call("eglence")
+	var s: int = bul.call("esnaf")
+	var d: int = bul.call("depo")
+	for k in [e, s, d]:
+		if k < 0:
+			continue
+		oyun.isy[k]["sahip"] = true
+		oyun.isy[k]["haracli"] = false
+		oyun.isl.baslat(k)
+	print("yasak ", oyun.kc_k.yasak(), " once ", oyun.kc_k.yasak_once(), " tarih ", oyun.tarih())
+	print("deger e ", oyun.eml_k.deger(e), " bina ", oyun.eml_k.bina_degeri(e), " is ", oyun.eml_k.is_degeri(e))
+	var ad: Array = oyun.isl.adaylar(e)
+	print("aday sayisi ", ad.size(), " ilk ", ad[0] if ad.size() > 0 else {})
+	for k in 3:
+		print("ise al: ", oyun.isl.ise_al(e, 0)["msg"])
+	print("personel ", oyun.isy[e]["personel"].size(), " max ", oyun.isl.personel_max(e), " bordro ", oyun.isl.bordro(e))
+	print("kur kumar: ", oyun.kc_k.kur(e, "kumar")["msg"])
+	print("kur depo: ", oyun.kc_k.kur(d, "kacak_depo")["msg"])
+	var ka: Array = oyun.eml_k.kiraci_adaylari(s)
+	print("kiraci adaylari ", ka.size(), " -> ", oyun.eml_k.kiraya_ver(s, 0)["msg"])
+	print("ipotek: ", oyun.eml_k.ipotek_al(d)["msg"])
+	print("tadilat: ", oyun.eml_k.tadilat(e)["msg"])
+	for g in 45:
+		oyun.t += oyun.DAY
+		oyun._gun()
+		if g % 10 == 9:
+			oyun._ay()
+		for p in oyun.isy[e].get("personel", []):
+			if not p.get("talep", {}).is_empty():
+				var sc: Array = oyun.isl.talep_secenekleri(p)
+				print("talep ", p["ad"], ": ", oyun.isl.talep_metin(p), " secenek ", sc)
+				print("  -> ", oyun.isl.talep_cevap(e, p["pid"], sc[0][0])["msg"])
+	print("gizli e ", oyun.isy[e].get("gizli", {}))
+	print("kc ", oyun.kc)
+	print("eml endeks ", oyun.eml["endeks"])
+	print("kiraci ", oyun.isy[s].get("kiraci", {}))
+	print("portfoy ", oyun.eml_k.portfoy())
+	for p in oyun.isy[e].get("personel", []):
+		print("  ", p["ad"], " ", p["rol"], " moral ", p["moral"], " sad ", p["sadakat"], " oz ", p["oz"], " maas ", p["maas"])
+	print("satis: ", oyun.eml_k.sat(d)["msg"])
+	print("temiz ", oyun.temiz, " kirli ", oyun.kirli)
+	kaydet()
+	yukle()
+	print("kayit sonrasi kc ", oyun.kc.has("stok"), " eml ", oyun.eml.has("endeks"))
+	get_tree().quit()
 
 func _diyalog_testi(tur: String) -> void:
 	for g in gruplar.liste:
@@ -1446,7 +1555,8 @@ func _atmosfer() -> void:
 	_env.fog_light_color = (((a[5] as Color).lerp(b[5], k)) * ton).lerp(ufuk, kapali * 0.5)
 	var hv_t: String = oyun.hava()["tur"]
 	_sis_g = lerpf(_sis_g, _yog_g if hv_t == "sis" else 0.0, 0.02)
-	_env.fog_density = (0.0004 + 0.0009 * _yog_g + 0.0055 * _sis_g) * float(efekt["sis"])
+	var aydinlik: float = clampf(gunes_g / 1.1, 0.0, 1.0)   # gündüz hava daha berrak: sis uzaklaşır
+	_env.fog_density = (0.0004 * (1.0 - 0.55 * aydinlik) + 0.0009 * _yog_g + 0.0055 * _sis_g) * float(efekt["sis"])
 	if _hava_efekt != null:
 		_gunes.light_energy += _hava_efekt.simsek
 	_env.ambient_light_color = ust.lerp(ufuk, 0.5)
@@ -1522,6 +1632,24 @@ func _ekran_cek(arg: String) -> void:
 			_efekt_panel_ac()
 		elif p[1] == "palet":
 			_palet_uygula(int(p[2]))
+		elif p[1] == "harita":   # --ekran=x.png,harita[,yakin]
+			arayuz.kapat()
+			if p.size() > 2:   # test: oyuncunun çevresini gezilmiş say
+				var o3 := oyuncu.global_position
+				for z in range(-150, 151, 2):
+					for x in range(-150, 151, 2):
+						if x * x + z * z < 22500:
+							var k: int = gorus._idx(o3 + Vector3(x, 0, z))
+							if k >= 0: gorus.kesif[k] = 1
+			arayuz.harita_ac()
+			if p.size() > 2 and arayuz._harita_p != null:
+				await get_tree().process_frame
+				var hp: Control = arayuz._harita_p
+				var op := oyuncu.global_position
+				hp._merkez = Vector2(op.x, op.z)
+				hp._zoom *= float(p[2]) if p[2].is_valid_float() else 4.0
+				hp._ilk = false
+				hp._yeniden()
 		elif p[1] == "pazar":
 			var ti := -1
 			for i in oyun.isy:
@@ -1541,6 +1669,39 @@ func _ekran_cek(arg: String) -> void:
 				elif p.size() > 3:
 					arayuz._bina_sekme = p[3]
 					arayuz._yenile(true)
+		elif p[1] == "isletme":   # --ekran=x.png,isletme,personel|emlak|gizli|ana|defter:piyasa
+			oyun.temiz = 20000.0
+			oyun.kirli = 8000.0
+			var ei := -1
+			for i in oyun.isy:
+				if oyun.isy[i]["tur"] == "eglence" and not oyun.isy[i]["sahip"] and not oyun.isy[i].get("bos", false):
+					ei = i
+					break
+			oyun.isy[ei]["sahip"] = true
+			oyun.isy[ei]["haracli"] = false
+			oyun.isl.baslat(ei)
+			for k in 3:
+				oyun.isl.ise_al(ei, 0)
+			while oyun.kc_k.yasak_once():
+				oyun.t += oyun.DAY
+				oyun._gun()
+			oyun.kirli = 8000.0
+			oyun.kc_k.kur(ei, "speakeasy")
+			for k in 12:
+				oyun.t += oyun.DAY
+				oyun._gun()
+			oyun.kc_k.siparis("yerli", 50)
+			if not oyun.isy[ei]["personel"].is_empty():
+				oyun.isy[ei]["personel"][0]["talep"] = {"tur": "borc", "bitis": oyun.t + 2 * oyun.DAY}
+			var hedef: String = p[2] if p.size() > 2 else "ana"
+			if hedef.begins_with("defter"):
+				arayuz._tic_sekme = hedef.split(":")[1]
+				arayuz.ticaret_ac()
+			else:
+				oyuncu.gir(ei)
+				arayuz.bina_ac(ei)
+				arayuz._bina_sekme = hedef
+				arayuz._yenile(true)
 		elif p[1] == "ben":
 			arayuz.ben_ac()
 		elif p[1] == "oda":   # --ekran=x.png,oda,masa=yazi,koltuk=club

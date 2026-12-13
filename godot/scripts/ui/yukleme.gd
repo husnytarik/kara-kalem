@@ -144,7 +144,7 @@ func _yazi(metin: String, punto: int, renk: Color) -> Label:
 func _alt_kur(ekran: Vector2) -> void:
 	var murekkep := Color("2a1f14")
 	var kutu := Panel.new()
-	kutu.add_theme_stylebox_override("panel", Tema.hud_panel("panel_parsomen", 56, 0))
+	kutu.add_theme_stylebox_override("panel", Tema.hud_panel("panel_parsomen", 66, 0))
 	kutu.size = Vector2(760, 132)
 	kutu.position = Vector2((ekran.x - 760.0) / 2.0, ekran.y - 152.0)
 	_kok.add_child(kutu)

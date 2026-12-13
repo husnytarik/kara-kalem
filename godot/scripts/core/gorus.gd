@@ -7,7 +7,9 @@ extends Node3D
 
 const HUCRE := 2.0
 const GUNCELLE := 0.25
-const R_OYUNCU := 60.0
+const R_OYUNCU := 60.0      # gece görüşü
+const R_OYUNCU_GUN := 100.0 # gündüz görüşü
+var r_oyuncu := R_OYUNCU    # gün ışığına göre karanlik_ayarla günceller
 const R_ADAM := 42.0
 const R_SAHIP := 38.0
 const R_HARAC := 24.0
@@ -61,6 +63,7 @@ uniform vec4 alan;
 uniform vec2 merkez;        // karakterin x,z'si
 uniform float uzak = 0.0;   // karakterden uzaklaştıkça kararma gücü (harita görünümünde 0)
 uniform float gece = 0.0;
+uniform float olcek = 1.0;   // gündüz görüş alanı genişler
 uniform float karanlik = 1.0;   // 0: görüş karartması kapalı (V), pus kalır
 uniform vec3 pus_renk : source_color = vec3(0.7, 0.72, 0.75);   // ufuk rengi
 uniform float pus = 0.0;     // uzak pusu: harita kenarı göğe karışır
@@ -85,7 +88,7 @@ void fragment() {
 		float dis = (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) ? 1.0 : 0.0;
 		float bilinmeyen = max(1.0 - f.r, dis);
 		float soluk = 1.0 - f.g;
-		float m = smoothstep(55.0, 200.0, distance(w.xz, merkez)) * uzak;
+		float m = smoothstep(55.0 * olcek, 200.0 * olcek, distance(w.xz, merkez)) * uzak;
 		float a = mix(0.0, mix(0.5, mix(0.78, 0.94, gece), m), soluk);
 		a = mix(a, mix(0.96, 0.99, m), bilinmeyen);
 		a *= karanlik;
@@ -116,6 +119,8 @@ func karanlik_ayarla(p: Vector3, uzak: float, gece: float) -> void:
 	m.set_shader_parameter("merkez", Vector2(p.x, p.z))
 	m.set_shader_parameter("uzak", uzak)
 	m.set_shader_parameter("gece", gece)
+	m.set_shader_parameter("olcek", lerpf(1.7, 1.0, gece))
+	r_oyuncu = lerpf(R_OYUNCU_GUN, R_OYUNCU, gece)
 
 # Uzak pusu (kameradan uzaklığa göre); renk gökyüzünün ufuk rengidir.
 func pus_ayarla(renk: Color, guc: float, bas: float, son: float) -> void:
@@ -135,7 +140,7 @@ func cizilir(p: Vector3, yakin: float) -> bool:
 	return Vector2(p.x - o.x, p.z - o.z).length_squared() < yakin * yakin or gorunur(p)
 
 func isik_yanar(p: Vector3) -> bool:
-	return cizilir(p, R_OYUNCU)
+	return cizilir(p, r_oyuncu)
 
 # ---------- sorgular ----------
 func _idx(p: Vector3) -> int:
@@ -182,7 +187,7 @@ func _bina_durum(i: int, dizi: PackedByteArray) -> bool:
 # ---------- görüş hesabı ----------
 func _kaynaklar() -> Array:
 	var s: Array = []   # [pos, yaricap, aabb|null]
-	s.append([sokak.oyuncu.global_position, R_OYUNCU, null])
+	s.append([sokak.oyuncu.global_position, r_oyuncu, null])
 	for aid in sokak._adam_gorsel:
 		s.append([(sokak._adam_gorsel[aid] as Node3D).global_position, R_ADAM, null])
 	for i in oyun.isy:

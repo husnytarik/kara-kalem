@@ -375,9 +375,10 @@ func _fare_tara() -> void:
 		if a.begins_with("--fare="):
 			var f: PackedStringArray = a.substr(7).split(",")
 			fare = Vector2(float(f[0]), float(f[1]))
-	var en := _simge_bul(fare)
+	var panelde: bool = get_viewport().gui_get_hovered_control() != null   # fare bir panelin üstünde: arkadaki simge sayılmaz
+	var en := -1 if panelde else _simge_bul(fare)
 	var dogrudan := en >= 0
-	if en < 0 and dis_i >= 0:   # fare binanın gövdesinde: simgesi de hover olsun
+	if en < 0 and dis_i >= 0 and not panelde:   # fare binanın gövdesinde: simgesi de hover olsun
 		for k in _ogeler.size():
 			if _ogeler[k]["i"] == dis_i and _ogeler[k].get("gor", true):
 				en = k

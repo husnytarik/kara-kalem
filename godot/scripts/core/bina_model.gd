@@ -11,7 +11,11 @@ const PALET := "res://assets/environment/buildings_v3/textures/palet.png"
 const PALET_ISIK := "res://assets/environment/buildings_v3/textures/palet_isik.png"
 const R_YAKIN := 110.0    # bu yarıçapta her zaman model
 const R_UZAK := 180.0     # görülen yer için üst sınır (sis kapalıyken de bu)
-const YEDEK := {"southside": ["pilsen", "bridgeport", "littleitaly"]}   # kendi seti olmayan mahalle
+const YEDEK := {"southside": ["pilsen", "bridgeport", "littleitaly"],
+	"wicker": ["pilsen", "eastside"], "gooseisland": ["stockyards", "flats"], "rivernorth": ["littleitaly", "docks"],
+	"streeterville": ["downtown", "goldcoast"], "humboldt": ["pilsen", "eastside"], "bucktown": ["flats", "bridgeport"],
+	"oldtown": ["pilsen", "eastside"], "lincolnpark": ["goldcoast", "hilltop"], "logansquare": ["hilltop", "eastside"],
+	"ravenswood": ["eastside", "bridgeport"], "lakeview": ["eastside", "pilsen"], "uptown": ["downtown", "eastside"]}   # kendi seti olmayan mahalle
 const SIMGE := ["church", "chapel", "temple", "observatory", "gasholder", "elevator", "mission", "hall", "union"]   # sıradan parselde seyrek
 const IPUCU := {   # işletme adındaki sözcük -> model adında aranacaklar
 	"bank": ["bank"], "trust": ["bank"], "cinema": ["theater"], "theater": ["theater"], "hotel": ["hotel"],

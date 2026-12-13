@@ -22,13 +22,44 @@ const MESLEKLER := {
 }
 const BECERI_AD := ["Çaylak", "Tecrübeli", "Usta", "Üstat"]
 
+# Kariyer basamakları: her ilan bir basamağa aittir. Şartları tutmayan başvuramaz.
+# xp: o meslekteki tecrübe · yet: beceri ağacı puanları · sicil: kirli sicil üst sınırı (yol_k.kotu)
+# Basamak yükseldikçe ücret artar; çalıştığın işte şartları tutunca patron terfi verir.
+const KADEME := {
+	"taksi": [
+		{"ad": "Garaj yamağı", "x": 0.7, "xp": 0, "yet": {}},
+		{"ad": "Kiralık taksi şoförü", "x": 1.0, "xp": 8, "yet": {"surus": 18}},
+		{"ad": "Otel şoförü", "x": 1.4, "xp": 30, "yet": {"surus": 32, "ikna": 18}, "sicil": 40},
+		{"ad": "Özel şoför", "x": 1.9, "xp": 55, "yet": {"surus": 45, "ikna": 30}, "sicil": 25},
+	],
+	"hamal": [
+		{"ad": "Gündelikçi", "x": 0.7, "xp": 0, "yet": {}},
+		{"ad": "Rıhtım hamalı", "x": 1.0, "xp": 8, "yet": {"yakin": 25}},
+		{"ad": "Vinç başı", "x": 1.4, "xp": 30, "yet": {"yakin": 35, "surus": 15}},
+		{"ad": "Ustabaşı", "x": 1.9, "xp": 55, "yet": {"yakin": 42, "korku": 20}},
+	],
+	"berber": [
+		{"ad": "Süpürgeci çırak", "x": 0.7, "xp": 0, "yet": {}},
+		{"ad": "Kalfa", "x": 1.0, "xp": 10, "yet": {"ikna": 25}},
+		{"ad": "Berber", "x": 1.4, "xp": 32, "yet": {"ikna": 35, "nisan": 15}},
+		{"ad": "Usta berber", "x": 1.9, "xp": 58, "yet": {"ikna": 48}, "sicil": 40},
+	],
+	"katip": [
+		{"ad": "Ayak işleri", "x": 0.7, "xp": 0, "yet": {}, "sicil": 60},
+		{"ad": "Defter katibi", "x": 1.0, "xp": 8, "yet": {"pazarlik": 18}, "sicil": 45},
+		{"ad": "Muhasip", "x": 1.45, "xp": 32, "yet": {"pazarlik": 32, "ikna": 22}, "sicil": 30},
+		{"ad": "Baş muhasip", "x": 2.0, "xp": 58, "yet": {"pazarlik": 45, "ikna": 32}, "sicil": 15},
+	],
+}
+const ISLETME_XP := 50.0   # işletmesini almak için "Usta" olmalısın
+
 var oyun: Node
 
 func _init(o: Node) -> void:
 	oyun = o
 
 static func yeni() -> Dictionary:
-	return {"is": {}, "beceri": {"taksi": 0.0, "hamal": 0.0, "berber": 0.0, "katip": 0.0}, "isletme": {}}
+	return {"is": {}, "beceri": {"taksi": 0.0, "hamal": 0.0, "berber": 0.0, "katip": 0.0}, "isletme": {}, "kad": {}}
 
 static func seviye(xp: float) -> int:
 	return 3 if xp >= 75.0 else 2 if xp >= 50.0 else 1 if xp >= 25.0 else 0
@@ -44,6 +75,41 @@ func kabul(j: String, bid: String) -> Dictionary:
 	var puan: float = m["taban"] + 0.3 * oyun.mes["beceri"][j] + 35.0 * e["s"] * m["sevW"] + 30.0 * e["k"] * m["korW"] - m["tanC"] * kotu + iyi - referans
 	puan -= maxf(0.0, oyun.yol_k.kotu() - 25.0) * 0.8   # sicili kirli olana iş vermezler
 	return {"puan": int(round(puan)), "esik": 50, "ok": puan >= 50.0}
+
+func kademe(j: String, k: int) -> Dictionary:
+	return KADEME[j][clampi(k, 0, KADEME[j].size() - 1)]
+
+func kademe_ad(j: String, k: int) -> String:
+	return kademe(j, k)["ad"]
+
+# Basamağın eksik şartları (boşsa başvurabilirsin).
+func eksikler(j: String, k: int) -> Array:
+	var K: Dictionary = kademe(j, k)
+	var e: Array = []
+	var xp: float = oyun.mes["beceri"][j]
+	if xp < K["xp"]:
+		e.append("%s tecrübesi %d/%d" % [MESLEKLER[j]["ad"], int(xp), K["xp"]])
+	var Y: RefCounted = oyun.yet_k
+	for y in K["yet"]:
+		if Y.puan(y) < float(K["yet"][y]):
+			e.append("%s %d/%d" % [Y.YET[y]["ad"], int(Y.puan(y)), K["yet"][y]])
+	if K.has("sicil") and oyun.yol_k.kotu() > float(K["sicil"]):
+		e.append("sicil fazla kirli")
+	return e
+
+func sartlar_yazi(j: String, k: int) -> String:
+	var K: Dictionary = kademe(j, k)
+	var p: Array = []
+	if K["xp"] > 0:
+		p.append("tecrübe %d" % K["xp"])
+	for y in K["yet"]:
+		p.append("%s %d" % [oyun.yet_k.YET[y]["ad"], K["yet"][y]])
+	if K.has("sicil"):
+		p.append("temiz sicil")
+	return "şart yok" if p.is_empty() else ", ".join(p)
+
+func ulasilan(j: String) -> int:
+	return int(oyun.mes.get("kad", {}).get(j, -1))
 
 func tecrube(j: String) -> float:
 	return oyun.mes["beceri"][j] / 100.0
@@ -131,11 +197,20 @@ func ilan_uret() -> Array:
 		var i: int = adaylar[rng.randi() % adaylar.size()]
 		adaylar.erase(i)
 		var j: String = TUR_MESLEK[oyun.isy[i]["tur"]]
-		_ilan.append({"j": j, "bina": i, "bolge": oyun.harita.yerler[i]["bolge"], "carpan": snappedf(rng.randf_range(0.85, 1.3), 0.05)})
+		var bid: String = oyun.harita.yerler[i]["bolge"]
+		# zengin mahallede üst basamak ilanı daha sık; üst basamak her zaman nadir
+		var k := 0
+		var sv: int = int(oyun.bolge[bid]["servet"]) if oyun.bolge.has(bid) else 2
+		for adim in 3:
+			if rng.randf() < 0.3 + 0.05 * sv:
+				k += 1
+			else:
+				break
+		_ilan.append({"j": j, "k": k, "bina": i, "bolge": bid, "carpan": snappedf(rng.randf_range(0.85, 1.2), 0.05)})
 	return _ilan
 
 # --- eylemler ---
-func is_gir(j: String, bid: String, bina: int = -1, carpan: float = 1.0) -> Dictionary:
+func is_gir(j: String, bid: String, bina: int = -1, carpan: float = 1.0, k: int = 0) -> Dictionary:
 	var M: Dictionary = oyun.mes
 	if not MESLEKLER.has(j):
 		return oyun.hata("Böyle bir meslek yok.")
@@ -143,22 +218,31 @@ func is_gir(j: String, bid: String, bina: int = -1, carpan: float = 1.0) -> Dict
 		return oyun.hata("Bu mahallede iş yok.")
 	if not M["is"].is_empty():
 		return oyun.hata("Zaten bir işte çalışıyorsun. Önce ayrıl.")
-	var k := kabul(j, bid)
-	if not k["ok"]:
+	var eks := eksikler(j, k)
+	if not eks.is_empty():
+		return oyun.hata("%s için şartları tutmuyorsun: %s." % [kademe_ad(j, k), ", ".join(eks)])
+	var kb := kabul(j, bid)
+	if not kb["ok"]:
 		var b: Dictionary = oyun.bolge[bid]
 		var neden := "Mahalle senden korkuyor; kimse başına iş açmak istemiyor." if b["tan"] > 30.0 and b["kor"] > 35.0 else "Mahalle sana güvenmiyor."
-		return oyun.hata("%s olarak seni almadılar (puan %d/%d). %s" % [MESLEKLER[j]["ad"], k["puan"], k["esik"], neden])
+		return oyun.hata("%s olarak seni almadılar (puan %d/%d). %s" % [kademe_ad(j, k), kb["puan"], kb["esik"], neden])
 	var gn: int = oyun.tarih()["gun"]
-	M["is"] = {"j": j, "b": bid, "gun": 0, "bina": bina, "carpan": carpan, "son": gn}
+	M["is"] = {"j": j, "k": k, "b": bid, "gun": 0, "tgun": 0, "bina": bina, "carpan": carpan, "son": gn}
+	_ulas(j, k)
 	var yer := " (%s)" % oyun.harita.yerler[bina]["ad"] if bina >= 0 else ""
-	oyun.kayit("%s olarak işe girdin%s. Her gün iş yerine gidip (J) mesai yapmalısın; ücret mesai bitince orada ödenir (~%s/mesai)." % [MESLEKLER[j]["ad"], yer, oyun.para(mesai_ucret())], "good")
+	oyun.kayit("%s (%s) olarak işe girdin%s. Her gün iş yerine gidip (J) mesai yapmalısın; ücret mesai bitince orada ödenir (~%s/mesai)." % [kademe_ad(j, k), MESLEKLER[j]["ad"], yer, oyun.para(mesai_ucret())], "good")
 	return oyun.tamam()
 
 func mesai_ucret() -> int:
 	var I: Dictionary = oyun.mes["is"]
 	if I.is_empty():
 		return 0
-	return int(round(maas_gun(I["j"], I["b"]) * I.get("carpan", 1.0) * donem_carpan(I["j"])))
+	return int(round(maas_gun(I["j"], I["b"]) * kademe(I["j"], int(I.get("k", 1)))["x"] * I.get("carpan", 1.0) * donem_carpan(I["j"])))
+
+func _ulas(j: String, k: int) -> void:
+	if not oyun.mes.has("kad"):
+		oyun.mes["kad"] = {}
+	oyun.mes["kad"][j] = maxi(ulasilan(j), k)
 
 # Şu an mesaiye başlanamıyorsa nedeni; başlanabiliyorsa boş.
 func mesai_engeli() -> String:
@@ -167,23 +251,43 @@ func mesai_engeli() -> String:
 	var th := tatil_adi()
 	if th != "":
 		return "Bugün %s: iş yeri kapalı." % th
-	var sa: int = oyun.tarih()["saat"]
-	if sa < 7 or sa > 16:
-		return "Mesai 07:00–16:00 arası başlar."
+	var I: Dictionary = oyun.mes["is"]
+	if not I.is_empty() and int(I.get("mgun", -1)) == int(oyun.tarih()["gun"]):
+		return "Bugünkü mesaini yaptın; yarın 07:00'de gel."
+	var gdk: int = oyun.t % oyun.DAY
+	if gdk < MESAI_BAS * 60 or gdk >= MESAI_BIT * 60 - 60:
+		return "Mesai %02d:00–%02d:00; en geç %02d:00'te başlamalısın." % [MESAI_BAS, MESAI_BIT, MESAI_BIT - 1]
 	return oyun.kis_k.calisma_engeli()
 
+# Mesai saati sabittir: 07:00'de başlar, 16:00'da biter. Geç gelen yine 16:00'da çıkar;
+# ücret çalışılan süreyle orantılıdır (07:30'a kadar gelen tam alır).
+const MESAI_BAS := 7
+const MESAI_BIT := 16
+const MESAI_TOLERANS := 30
+
 # İş yerinde mesaiyi başlat (arayüz yakınlığı denetler)
-# yoldan: mesai saatinde işe doğru yola çıkıldıysa geç varılsa da mesai başlar.
+# yoldan: mesai saatinde yola çıkıldıysa, varış 16:00'dan önceyse mesai başlar.
 func mesai_baslat(i: int, yoldan: bool = false) -> Dictionary:
 	var I: Dictionary = oyun.mes["is"]
 	if I.is_empty() or I.get("bina", -1) != i:
 		return oyun.hata("Burası senin iş yerin değil.")
-	var engel: String = oyun.kis_k.calisma_engeli() if yoldan else mesai_engeli()
+	var engel: String = mesai_engeli()
+	if yoldan and engel.begins_with("Mesai ") and oyun.t % oyun.DAY < MESAI_BIT * 60 - 15:
+		engel = oyun.kis_k.calisma_engeli()   # yola zamanında çıktın, biraz geç vardın
 	if engel != "":
 		return oyun.hata(engel)
-	oyun.vardiya = {"bina": i, "bitis": oyun.t + oyun.VARDIYA_DK, "ucret": mesai_ucret(), "meslek": true}
-	oyun.kayit("%s mesaisi başladı (8 saat, %s)." % [MESLEKLER[I["j"]]["ad"], oyun.para(oyun.vardiya["ucret"])], "info")
-	return oyun.tamam("Mesaiye başladın. Ücret bitince burada ödenir.")
+	var gun_bas: int = oyun.t - oyun.t % oyun.DAY
+	var bitis: int = gun_bas + MESAI_BIT * 60
+	var tam: int = (MESAI_BIT - MESAI_BAS) * 60
+	var gec: int = maxi(0, oyun.t - (gun_bas + MESAI_BAS * 60 + MESAI_TOLERANS))
+	var ucret: int = mesai_ucret()
+	if gec > 0:
+		ucret = maxi(1, int(round(float(ucret) * float(bitis - oyun.t) / float(tam))))
+	I["mgun"] = int(oyun.tarih()["gun"])
+	oyun.vardiya = {"bina": i, "bitis": bitis, "ucret": ucret, "meslek": true}
+	var not_: String = " Geç kaldın (%d dk): ücretin kesildi." % (gec + MESAI_TOLERANS) if gec > 0 else ""
+	oyun.kayit("%s mesaisi başladı (16:00'ya kadar, %s).%s" % [MESLEKLER[I["j"]]["ad"], oyun.para(ucret), not_], "warn" if gec > 0 else "info")
+	return oyun.tamam("Mesaiye başladın; 16:00'da biter, ücret orada ödenir." + not_)
 
 # Mesai bitti: ücret ödenmiş olur; beceri ve yorgunluk güncellenir
 func mesai_bitti() -> void:
@@ -201,6 +305,17 @@ func mesai_bitti() -> void:
 	M["beceri"][j] = minf(100.0, xp + 1.2 * (1.0 - xp / 115.0))
 	if seviye(M["beceri"][j]) > seviye(xp):
 		oyun.kayit("%s işinde \"%s\" oldun." % [m["ad"], BECERI_AD[seviye(M["beceri"][j])]], "good")
+	# terfi: bir üst basamağın şartlarını tutuyorsan ve en az 6 mesaidir bu basamaktaysan
+	var k: int = int(M["is"].get("k", 1))
+	if k < KADEME[j].size() - 1 and M["is"]["gun"] - int(M["is"].get("tgun", 0)) >= 6:
+		var eks := eksikler(j, k + 1)
+		if eks.is_empty():
+			M["is"]["k"] = k + 1
+			M["is"]["tgun"] = M["is"]["gun"]
+			_ulas(j, k + 1)
+			oyun.kayit("TERFİ: patron seni %s yaptı. Mesai ücretin artık ~%s." % [kademe_ad(j, k + 1), oyun.para(mesai_ucret())], "good")
+		elif M["is"]["gun"] % 10 == 0:
+			oyun.kayit("Patron: \"%s olmak için daha çok şey öğrenmen lazım\" (%s)." % [kademe_ad(j, k + 1), ", ".join(eks)], "info")
 
 func is_birak() -> Dictionary:
 	if not calisiyor():
@@ -216,8 +331,8 @@ func isletme_al(j: String) -> Dictionary:
 	var m: Dictionary = MESLEKLER[j]
 	if M["isletme"].has(j):
 		return oyun.hata("Bu işletme zaten senin.")
-	if M["beceri"][j] < 20.0:
-		return oyun.hata("%s almak için bu işte en az \"Tecrübeli\" olmalısın (beceri 20)." % m["isletme"])
+	if M["beceri"][j] < ISLETME_XP:
+		return oyun.hata("%s almak için bu işte en az \"Usta\" olmalısın (tecrübe %d/%d)." % [m["isletme"], int(M["beceri"][j]), int(ISLETME_XP)])
 	if not oyun.harcama(float(m["fiyat"]), "temiz", "Meslek"):
 		return oyun.hata("Temiz para yetmiyor (%s)." % oyun.para(m["fiyat"]))
 	M["isletme"][j] = {"t": oyun.t}

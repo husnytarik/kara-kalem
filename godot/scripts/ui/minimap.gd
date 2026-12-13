@@ -41,7 +41,7 @@ func _draw() -> void:
 			nk.append(_p(q[0], q[1]))
 		if nk.size() < 3:
 			nk = PackedVector2Array([_p(b["x0"], b["z0"]), _p(b["x1"], b["z0"]), _p(b["x1"], b["z1"]), _p(b["x0"], b["z1"])])
-		var sahip: String = oyun.hakim_of(id) if oyun.bolge.has(id) else ""
+		var sahip: String = oyun.ist_k.hakim_gor(id) if oyun.bolge.has(id) else ""
 		var r := Color(0.4, 0.29, 0.15, 0.5)
 		if sahip != "" and oyun.FAK.has(sahip):
 			r = (oyun.FAK[sahip]["renk"] as Color)

@@ -168,7 +168,7 @@ static func kagit_tex(w: int, h: int, tint: Color = KAGIT, kenar: Color = Color(
 	return t
 
 static func kagit_panel() -> StyleBoxTexture:
-	return hud_panel("panel_parsomen", 56, 32)
+	return hud_panel("panel_parsomen", 66, 32)
 
 # assets/ui/hud/ dokusundan dokuz parçalı panel
 static func hud_panel(ad: String, doku_marj: int, ic_marj: int) -> StyleBoxTexture:
@@ -178,14 +178,24 @@ static func hud_panel(ad: String, doku_marj: int, ic_marj: int) -> StyleBoxTextu
 	sb.set_content_margin_all(ic_marj)
 	return sb
 
+# assets/ui/hud/<ad>.png dokuz parçalı, kenar payları ayrı ayrı
+static func hud_parca(ad: String, sol: int, ust: int, sag: int, alt: int) -> StyleBoxTexture:
+	var sb := StyleBoxTexture.new()
+	sb.texture = hud_tex(ad)
+	sb.texture_margin_left = sol
+	sb.texture_margin_top = ust
+	sb.texture_margin_right = sag
+	sb.texture_margin_bottom = alt
+	return sb
+
 # Panel düğmesi: boy "genis" | "dar", durum "normal" | "uzeri" | "basili" | "pasif"
 static func hud_genis(boy: String, durum: String) -> StyleBoxTexture:
 	var sb := StyleBoxTexture.new()
 	sb.texture = hud_tex("%s_%s" % [boy, durum])
-	sb.texture_margin_left = 18
-	sb.texture_margin_right = 18
-	sb.texture_margin_top = 11
-	sb.texture_margin_bottom = 11
+	sb.texture_margin_left = 16
+	sb.texture_margin_right = 16
+	sb.texture_margin_top = 9
+	sb.texture_margin_bottom = 9
 	return sb
 
 # İlerleme çubuğu: pirinç ray + renklendirilen dolgu. Dolgu stilini döndürür (rengi modulate_color).
@@ -226,7 +236,7 @@ static func koyu_tex(_w: int = 96, _h: int = 96) -> ImageTexture:
 	return deco_tex(Color(0.085, 0.08, 0.075, 0.96), Color(0.62, 0.53, 0.36), 8, 8)
 
 static func koyu_panel(marj: int = 10) -> StyleBoxTexture:
-	return hud_panel("panel_deri", 17, marj + 5)
+	return hud_panel("panel_deri", 25, marj + 5)
 
 # Pirinç HUD düğmeleri (assets/ui/hud/): "", "uzeri", "basili", "secili", "kilitli"
 static func hud_tex(ad: String) -> Texture2D:

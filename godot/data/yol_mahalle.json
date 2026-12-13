@@ -65,6 +65,66 @@
    "kontrol": "polis_kulesi",
    "kaplama": "kaldirim_tasi",
    "tramvay": false
+  },
+  "wicker": {
+   "kontrol": "polis_kulesi",
+   "kaplama": "asfalt_tugla",
+   "tramvay": false
+  },
+  "gooseisland": {
+   "kontrol": "polis_kulesi",
+   "kaplama": "kaldirim_tasi",
+   "tramvay": false
+  },
+  "rivernorth": {
+   "kontrol": "polis_kulesi",
+   "kaplama": "toprak_kaldirim_tasi",
+   "tramvay": false
+  },
+  "streeterville": {
+   "kontrol": "isik",
+   "kaplama": "asfalt",
+   "tramvay": true
+  },
+  "humboldt": {
+   "kontrol": "polis_kulesi",
+   "kaplama": "asfalt",
+   "tramvay": false
+  },
+  "bucktown": {
+   "kontrol": "polis_kulesi",
+   "kaplama": "toprak_kaldirim_tasi",
+   "tramvay": false
+  },
+  "oldtown": {
+   "kontrol": "polis_kulesi",
+   "kaplama": "asfalt_tugla",
+   "tramvay": true
+  },
+  "lincolnpark": {
+   "kontrol": "isik",
+   "kaplama": "asfalt",
+   "tramvay": true
+  },
+  "logansquare": {
+   "kontrol": "isik",
+   "kaplama": "asfalt",
+   "tramvay": false
+  },
+  "ravenswood": {
+   "kontrol": "polis_kulesi",
+   "kaplama": "kaldirim_tasi",
+   "tramvay": false
+  },
+  "lakeview": {
+   "kontrol": "isik",
+   "kaplama": "asfalt_tugla",
+   "tramvay": true
+  },
+  "uptown": {
+   "kontrol": "isik",
+   "kaplama": "asfalt",
+   "tramvay": true
   }
  }
 }

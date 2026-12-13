@@ -314,7 +314,7 @@ func _hat_gun() -> void:
 			if o.adam_bul(int(h["adam"])).is_empty():
 				H.remove_at(n)
 			continue
-		var masraf: float = HAT_MAAS + HAT_YAKIT * (1.0 + o.harita.merkez(_bolge(src)).distance_to(o.harita.merkez(h["hedef"])) / 1500.0)
+		var masraf: float = (HAT_MAAS + HAT_YAKIT * (1.0 + o.harita.merkez(_bolge(src)).distance_to(o.harita.merkez(h["hedef"])) / 1500.0)) * (1.0 - o.buro_k.hat_indirim())
 		if not o.harcama(masraf, "temiz", "Dağıtım hattı masrafı"):
 			h["son"] = "Masraf için para yok, sefer yapılamadı."
 			continue

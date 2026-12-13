@@ -98,7 +98,7 @@ func _process(_d: float) -> void:
 			_sabit = _poz if _poz_hazir else (hedef.global_position if hedef else Vector3.ZERO)
 		_sabit += g.normalized().rotated(Vector3.UP, rotation.y) * mesafe * 0.9 * dt
 		_sabit.x = clampf(_sabit.x, -1500.0, 1500.0)
-		_sabit.z = clampf(_sabit.z, -1500.0, 1500.0)
+		_sabit.z = clampf(_sabit.z, -1800.0, 800.0)
 	if hedef:
 		var amac := _sabit if _serbest else hedef.global_position + _kayma
 		if not _poz_hazir or _poz.distance_to(amac) > 300.0:   # ilk kare / ışınlanma: atlama

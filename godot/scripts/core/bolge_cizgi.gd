@@ -205,7 +205,7 @@ func _process(d: float) -> void:
 func _renk_guncelle() -> void:
 	var oyuncu_b: String = harita.bolge_at(sokak.oyuncu.global_position)
 	for id in _cizgi:
-		var sahip: String = oyun.hakim_of(id) if oyun.bolge.has(id) else ""
+		var sahip: String = oyun.ist_k.hakim_gor(id) if oyun.bolge.has(id) else ""
 		var r := Color(0.9, 0.7, 0.3)
 		var a := 0.22
 		if sahip == "oyuncu":

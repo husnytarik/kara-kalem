@@ -28,7 +28,7 @@ func kapasite() -> float:
 	return (maxf(0.0, yasal - cam) * ORAN_YASAL + cam * ORAN_CAMASIR) * m.aklama_kapasite() + ek
 
 func ucret() -> float:
-	return oyun.meslek.aklama_ucret(UCRET)
+	return maxf(0.03, oyun.meslek.aklama_ucret(UCRET) - oyun.buro_k.aklama_indirim())
 
 func plan() -> Dictionary:
 	var kap := kapasite()

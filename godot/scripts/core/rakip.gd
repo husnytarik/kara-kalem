@@ -61,6 +61,84 @@ func _en_iyi(a: Array) -> Dictionary:
 			en = u
 	return en
 
+# ---------- denge: oyuncuya orantılı tempo, koalisyon, zayıfa nefes, karargâh dokunulmazlığı ----------
+# Oyuncu büyüdükçe aileler de hızlanır; oyuncu yavaşsa onlar da ağır ilerler.
+func tempo() -> float:
+	var b := 0
+	for id in oyun.bolge:
+		if oyun.hakim_of(id) == "oyuncu":
+			b += 1
+	var isy_n := 0
+	for i in oyun.isy:
+		if oyun.isy[i]["sahip"] or oyun.isy[i]["haracli"]:
+			isy_n += 1
+	var skor: float = b * 1.0 + oyun.adamlar.size() / 4.0 + isy_n / 5.0 + int(oyun.t / (oyun.DAY * oyun.DAYS_PER_MONTH)) * 0.15
+	return clampf(0.75 + skor * 0.07, 0.75, 1.8)
+
+func _guc_carpan(f: String) -> float:
+	return float(oyun.dunya.get("guc", {}).get(f, 1.0))
+
+# Sabotaj vb. darbe: bir sonraki ay(lar) gelirden pay keser, zamanla söner.
+func darbe(f: String, oran: float) -> void:
+	var d: Dictionary = fk(f)
+	d["darbe"] = clampf(float(d.get("darbe", 0.0)) + oran, 0.0, 0.7)
+
+func lider() -> String:
+	var en := ""
+	for f in oyun.NPC:
+		if en == "" or bolge_say(f) * 2.0 + kuvvet(f) / 6.0 > bolge_say(en) * 2.0 + kuvvet(en) / 6.0:
+			en = f
+	return en
+
+# Biri çok büyürse diğerleri birleşip onu kemirir; en zayıfa yeraltından nefes gelir; karargâhı kimse NPC olarak alamaz.
+func _denge() -> void:
+	var toplam := 0
+	for f in oyun.NPC:
+		toplam += bolge_say(f)
+	var l := lider()
+	if l != "" and toplam > 0 and bolge_say(l) >= maxi(5, int(toplam * 0.35)):
+		var ortak: Array = []
+		for f in oyun.NPC:
+			if f != l and _komsu_mu(f, l) and fk(f)["moral"] >= 25.0:
+				ortak.append(f)
+				oyun.gerginlik.ekle(f, l, 4.0, "%s çok büyüdü" % _ad(l))
+		if not ortak.is_empty():
+			var sinir: Array = oyun.bolge.keys().filter(func(id): return oyun.hakim_of(id) == l and id != oyun.hqb.get(l, ""))
+			for k in mini(2, sinir.size()):
+				var id: String = sinir[oyun.rng.randi() % sinir.size()]
+				var f2: String = ortak[oyun.rng.randi() % ortak.size()]
+				oyun.add_inf(oyun.bolge[id], l, -(4.0 + oyun.rng.randf() * 4.0))
+				oyun.add_inf(oyun.bolge[id], f2, 3.0 + oyun.rng.randf() * 3.0)
+			fk(l)["moral"] = maxf(0.0, fk(l)["moral"] - 4.0)
+			if oyun.rng.randf() < 0.35:
+				oyun.kayit("Yeraltında fısıltı: aileler %s'e karşı birleşiyor (%s)." % [_ad(l), ", ".join(ortak.map(func(x): return _ad(x)))], "info")
+	# en zayıf aile: kasa/moral desteği, adam devşirme
+	var z := ""
+	for f in oyun.NPC:
+		if z == "" or kuvvet(f) + bolge_say(f) * 3.0 < kuvvet(z) + bolge_say(z) * 3.0:
+			z = f
+	if z != "":
+		var dz: Dictionary = fk(z)
+		dz["kasa"] = maxf(dz["kasa"], 0.0) + 150.0 * _guc_carpan(z)
+		dz["moral"] = minf(100.0, dz["moral"] + 6.0)
+		if uyeler(z, "asker").size() < 5:
+			oyun.uye_yarat(z, "asker")
+	# karargâh mahallesi: oyuncu dışında kimse ele geçiremez
+	for f in oyun.NPC:
+		var hq: String = oyun.hqb.get(f, "")
+		if hq == "" or not oyun.bolge.has(hq):
+			continue
+		var hk: String = oyun.hakim_of(hq)
+		if hk != f and hk != "oyuncu":
+			var b: Dictionary = oyun.bolge[hq]
+			var en := 0.0
+			for g in b["inf"]:
+				if g != f:
+					en = maxf(en, b["inf"][g])
+			oyun.add_inf(b, f, en - b["inf"].get(f, 0.0) + 6.0)
+		if uyeler(f, "don").is_empty() and uyeler(f, "ikinci").is_empty():
+			oyun.uye_yarat(f, "don")
+
 func ay() -> void:
 	for f in oyun.NPC:
 		_ekonomi(f)
@@ -80,6 +158,7 @@ func ay() -> void:
 		fk(f)["kayip"] = 0
 	_baris_ve_savas()
 	_geri_donus()
+	_denge()
 
 # ---------- ekonomi ----------
 func _ekonomi(f: String) -> void:
@@ -95,6 +174,9 @@ func _ekonomi(f: String) -> void:
 	for pay in paylar:   # en zengin 3 mahalle tam verir; uzaktakilerden pay sızar
 		gelir += pay if say < 3 else pay * 0.4
 		say += 1
+	var db: float = float(d.get("darbe", 0.0))
+	gelir *= _guc_carpan(f) * (0.85 + tempo() * 0.2) * (1.0 - db)
+	d["darbe"] = db * 0.5
 	var gider: float = oyun.aile_uyeleri(f).size() * 12.0 + maxi(0, say - 3) * 60.0
 	var kasa: float = d["kasa"] + gelir - gider
 	if kasa > 2000.0:
@@ -471,8 +553,10 @@ func _genislet(f: String) -> void:
 		var zayif: float = 1.0 + (3.0 if hk == "" else 3.0 / (1.0 + oyun.bolge[id]["inf"].get(hk, 0.0) / 25.0))
 		if hk == "oyuncu":
 			continue   # oyuncuya baskı ayrı (_baski)
+		if hk != "" and oyun.hqb.get(hk, "") == id:
+			continue   # başka ailenin karargâh mahallesi: NPC'ler birbirini yok edemez
 		adaylar.append([id, zayif])
-	if adaylar.is_empty() or oyun.rng.randf() > 0.55 * oyun.FAK[f]["saldirgan"] + 0.2:
+	if adaylar.is_empty() or oyun.rng.randf() > (0.55 * oyun.FAK[f]["saldirgan"] + 0.2) * tempo():
 		return
 	var top := 0.0
 	for a in adaylar:
@@ -540,7 +624,7 @@ func _baski(f: String) -> void:
 				hedefler.append(id)
 	if hedefler.is_empty():
 		return
-	var p: float = clampf(0.25 * oyun.FAK[f]["saldirgan"] * (1.0 + oyun.ofke[f] / 40.0), 0.05, 0.85)
+	var p: float = clampf(0.25 * oyun.FAK[f]["saldirgan"] * (1.0 + oyun.ofke[f] / 40.0) * tempo(), 0.05, 0.85)
 	if oyun.rng.randf() >= p:
 		return
 	var id: String = hedefler[oyun.rng.randi() % hedefler.size()]

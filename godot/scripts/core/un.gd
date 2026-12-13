@@ -41,7 +41,7 @@ func net_servet() -> float:
 	var m: float = oyun.temiz + oyun.kirli - float(oyun.borc.get("ana", 0.0))
 	for i in oyun.isy:
 		if oyun.isy[i]["sahip"]:
-			m += float(oyun.fiyat(i))
+			m += float(oyun.eml_k.net_deger(i))
 	return m
 
 func deger(e: String) -> float:

@@ -93,8 +93,10 @@ static func kur(ui: Node, oyun: Node, sokak: Node, i: int) -> void:
 	if k != "" and k != "sahip" and k != "haraci" and oyun.FAK.has(k) and k != "oyuncu" and not r.is_empty():
 		var hc: Dictionary = oyun.rakip_k.haracci(i)
 		if not hc.is_empty() and oyun.rakip_k.ziyarette(i):
+			oyun.ist_k.isy_ogren(i)   # gözünle gördün
+			oyun.ist_k.uye_ogren(hc["uid"])
 			ozel.append([oyun.uye_ad(hc), "%s için koruma parası topluyor (şu an burada)" % oyun.FAK[k]["ad"], oyun.FAK[k]["renk"]])
-		elif not hc.is_empty():
+		elif not hc.is_empty() and oyun.ist_k.isy_bilinir(i) and oyun.ist_k.uye_bilinir(hc["uid"]):
 			var sg: int = oyun.rakip_k.sonraki_gun(i)
 			harac_not = "Haraççısı %s · %s uğruyor." % [oyun.uye_ad(hc), "bugün" if sg == 0 else "%d gün sonra" % sg]
 	# haritadaki gruplar

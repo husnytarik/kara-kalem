@@ -28,14 +28,21 @@ var FAK := {
 	"genna": {"ad": "Genna Kardeşler", "renk": Color("d4743a"), "saldirgan": 1.2},
 	"tong": {"ad": "Hip Sing Tong", "renk": Color("3fb6b0"), "saldirgan": 0.8},
 }
+var FAK_SAL0 := {"marchetti": 1.0, "obrien": 1.25, "tammany": 0.35, "moran": 1.15, "genna": 1.2, "tong": 0.8}
 const NPC := ["marchetti", "obrien", "tammany", "moran", "genna", "tong"]
 const KOMSU := {
-	"hilltop": ["downtown", "southside", "goldcoast"], "downtown": ["hilltop", "eastside", "chinatown"],
+	"hilltop": ["downtown", "southside", "goldcoast", "gooseisland"], "downtown": ["hilltop", "eastside", "chinatown", "rivernorth"],
 	"southside": ["hilltop", "eastside", "flats", "littleitaly"], "eastside": ["downtown", "southside", "flats", "pilsen"],
 	"flats": ["southside", "eastside", "docks", "stockyards", "bridgeport"], "docks": ["flats", "stockyards", "bridgeport"],
-	"goldcoast": ["hilltop", "littleitaly"], "littleitaly": ["goldcoast", "southside", "stockyards"],
-	"stockyards": ["littleitaly", "flats", "docks"], "chinatown": ["downtown", "pilsen"],
+	"goldcoast": ["hilltop", "littleitaly", "wicker"], "littleitaly": ["goldcoast", "southside", "stockyards"],
+	"stockyards": ["littleitaly", "flats", "docks"], "chinatown": ["downtown", "pilsen", "streeterville"],
 	"pilsen": ["chinatown", "eastside", "bridgeport"], "bridgeport": ["pilsen", "flats", "docks"],
+	"wicker": ["goldcoast", "gooseisland", "humboldt"], "gooseisland": ["hilltop", "wicker", "rivernorth", "bucktown"],
+	"rivernorth": ["downtown", "gooseisland", "streeterville", "oldtown"], "streeterville": ["chinatown", "rivernorth", "lincolnpark"],
+	"humboldt": ["wicker", "bucktown", "logansquare"], "bucktown": ["gooseisland", "humboldt", "oldtown", "ravenswood"],
+	"oldtown": ["rivernorth", "bucktown", "lincolnpark", "lakeview"], "lincolnpark": ["streeterville", "oldtown", "uptown"],
+	"logansquare": ["humboldt", "ravenswood"], "ravenswood": ["bucktown", "logansquare", "lakeview"],
+	"lakeview": ["oldtown", "ravenswood", "uptown"], "uptown": ["lincolnpark", "lakeview"],
 }
 const ACIKLAMA := {
 	"hilltop": "Villalar, bankerler ve siyasetçiler. Para burada konuşur, ses çıkarmaz.",
@@ -50,6 +57,18 @@ const ACIKLAMA := {
 	"chinatown": "Çay evleri, çamaşırhaneler ve kapalı kapılar. Hip Sing Tong'un gözü her sokakta.",
 	"pilsen": "Bohemya göçmenlerinin mahallesi: bira, kilise, kalabalık kiralık odalar.",
 	"bridgeport": "Kanal kıyısı depoları ve demiryolu hatları. Herkesin payı var, kimsenin tam sahibi yok.",
+	"wicker": "Polonyalı ve Alman işçi aileleri, kiliseler ve dernek salonları. Hafta sonu düğün, hafta içi grev.",
+	"gooseisland": "Nehrin ortasında tabakhaneler, kömür ambarları ve dumanlı fabrikalar. Gece kimse adaya köprüden girmez.",
+	"rivernorth": "Nehrin kuzey kıyısı: garajlar, depolar ve gece kulüpleri. Kiralık arabalar ve kiralık adamlar.",
+	"streeterville": "Göl kıyısında yeni oteller ve gökdelen inşaatları. Para yeni, kurallar henüz yazılmamış.",
+	"humboldt": "Büyük park, kayıkhane ve İskandinav-Alman mahalleleri. Sakin görünür, bodrumlarda bira kaynar.",
+	"bucktown": "Keçi ağılları, ahşap evler ve demirhaneler. Yoksul ama inatçı bir semt.",
+	"oldtown": "Alman birahaneleri, eski taş evler ve kilise korosu. Yasak geldi ama bira hiç bitmedi.",
+	"lincolnpark": "Parkın kıyısında konaklar, hayvanat bahçesi ve şık lokantalar. Kuzeyin parası burada döner.",
+	"logansquare": "Geniş bulvarlar, Norveçli ve Polonyalı aileler. Şehrin ucu: polis az, göz çok.",
+	"ravenswood": "Banliyö treni, sebze bahçeleri ve tren depoları. Yük vagonlarında ne taşındığını kimse sormaz.",
+	"lakeview": "Göl kenarı villalar, turnerler ve sayfiye otelleri. Burjuvazi eğlencesini sessiz sever.",
+	"uptown": "Dans salonları, sinemalar ve film stüdyoları. Kuzeyin gece hayatı burada başlar.",
 }
 const KARAKTER := {
 	"hilltop": {"sev": 0.8, "kor": 0.5, "ac": "Çekingen ve kibar: ziyafetle yumuşar; gözdağına polis çağırır."},
@@ -64,6 +83,18 @@ const KARAKTER := {
 	"chinatown": {"sev": 1.0, "kor": 0.7, "ac": "Kapalı topluluk: önce saygı, sonra güven; gözdağı ters teper."},
 	"pilsen": {"sev": 1.2, "kor": 0.9, "ac": "Kalabalık ve dayanışmacı: yardım edeni unutmaz."},
 	"bridgeport": {"sev": 0.9, "kor": 1.2, "ac": "Sendikacı ve demiryolcu: parayı ve gücü anlar."},
+	"wicker": {"sev": 1.3, "kor": 0.8, "ac": "Dindar göçmen aileler: kiliseye bağış yapanı sever, sopaya direnir."},
+	"gooseisland": {"sev": 0.6, "kor": 1.4, "ac": "Tabakhane işçileri: kaba, yorgun, yalnızca güçten anlar."},
+	"rivernorth": {"sev": 0.8, "kor": 1.2, "ac": "Garajcılar ve şoförler: kim parayı öderse onun arabasını sürer."},
+	"streeterville": {"sev": 0.9, "kor": 0.8, "ac": "Yeni zenginler: gösterişe hayran, tehdide avukatla karşılık verir."},
+	"humboldt": {"sev": 1.2, "kor": 0.8, "ac": "Sakin aileler: iyiliği unutmaz, kabadayılığı ihbar eder."},
+	"bucktown": {"sev": 1.1, "kor": 1.1, "ac": "Yoksul ve inatçı: ekmek verene de, korkutana da kulak verir."},
+	"oldtown": {"sev": 1.2, "kor": 0.9, "ac": "Birahane kültürü: dost sofrasında kazanılır, kavgayla kaybedilir."},
+	"lincolnpark": {"sev": 0.8, "kor": 0.6, "ac": "Kibar zenginler: korkunca polise, sevince bağışa koşar."},
+	"logansquare": {"sev": 1.1, "kor": 1.0, "ac": "Kenar mahalle: kimin güçlü olduğunu hızla öğrenir."},
+	"ravenswood": {"sev": 0.9, "kor": 1.1, "ac": "Demiryolcular ve bahçıvanlar: sözünü tutana güvenir."},
+	"lakeview": {"sev": 1.0, "kor": 0.7, "ac": "Burjuva aileler: itibar her şeydir, rezalet her şeyden kötü."},
+	"uptown": {"sev": 1.0, "kor": 1.0, "ac": "Gece hayatı: eğlenceyi getirene alkış, işi bozana kurşun."},
 }
 const B0 := {
 	"hilltop": {"inf": {"tammany": 70.0, "marchetti": 10.0}, "servet": 4, "ilerleme": 40.0, "huzur": 80.0, "tan": 3.0, "sev": 15.0, "kor": 5.0},
@@ -78,6 +109,18 @@ const B0 := {
 	"chinatown": {"inf": {"tong": 68.0}, "servet": 3, "ilerleme": 30.0, "huzur": 70.0, "tan": 4.0, "sev": 25.0, "kor": 15.0},
 	"pilsen": {"inf": {"tong": 28.0, "obrien": 22.0, "tammany": 12.0}, "servet": 2, "ilerleme": 25.0, "huzur": 60.0, "tan": 8.0, "sev": 45.0, "kor": 12.0},
 	"bridgeport": {"inf": {"marchetti": 25.0, "tong": 22.0, "genna": 15.0}, "servet": 3, "ilerleme": 20.0, "huzur": 55.0, "tan": 5.0, "sev": 30.0, "kor": 28.0},
+	"wicker": {"inf": {"obrien": 30.0, "moran": 15.0}, "servet": 2, "ilerleme": 30.0, "huzur": 65.0, "tan": 3.0, "sev": 30.0, "kor": 12.0},
+	"gooseisland": {"inf": {"moran": 25.0, "marchetti": 15.0}, "servet": 3, "ilerleme": 15.0, "huzur": 50.0, "tan": 2.0, "sev": 20.0, "kor": 30.0},
+	"rivernorth": {"inf": {"genna": 30.0, "moran": 20.0}, "servet": 3, "ilerleme": 35.0, "huzur": 60.0, "tan": 3.0, "sev": 20.0, "kor": 25.0},
+	"streeterville": {"inf": {"tammany": 35.0, "moran": 15.0}, "servet": 4, "ilerleme": 55.0, "huzur": 75.0, "tan": 2.0, "sev": 15.0, "kor": 8.0},
+	"humboldt": {"inf": {"obrien": 20.0}, "servet": 2, "ilerleme": 30.0, "huzur": 70.0, "tan": 2.0, "sev": 30.0, "kor": 8.0},
+	"bucktown": {"inf": {"obrien": 25.0, "moran": 10.0}, "servet": 2, "ilerleme": 15.0, "huzur": 55.0, "tan": 2.0, "sev": 25.0, "kor": 20.0},
+	"oldtown": {"inf": {"moran": 40.0}, "servet": 3, "ilerleme": 30.0, "huzur": 65.0, "tan": 2.0, "sev": 25.0, "kor": 15.0},
+	"lincolnpark": {"inf": {"moran": 35.0, "tammany": 20.0}, "servet": 4, "ilerleme": 45.0, "huzur": 80.0, "tan": 1.0, "sev": 15.0, "kor": 5.0},
+	"logansquare": {"inf": {"obrien": 15.0}, "servet": 2, "ilerleme": 25.0, "huzur": 70.0, "tan": 1.0, "sev": 25.0, "kor": 8.0},
+	"ravenswood": {"inf": {"moran": 15.0}, "servet": 2, "ilerleme": 25.0, "huzur": 65.0, "tan": 1.0, "sev": 25.0, "kor": 12.0},
+	"lakeview": {"inf": {"moran": 30.0}, "servet": 3, "ilerleme": 35.0, "huzur": 75.0, "tan": 1.0, "sev": 20.0, "kor": 8.0},
+	"uptown": {"inf": {"tammany": 25.0, "genna": 15.0}, "servet": 3, "ilerleme": 40.0, "huzur": 60.0, "tan": 1.0, "sev": 20.0, "kor": 15.0},
 }
 const TURLER := {
 	"esnaf": {"ad": "Esnaf", "gelir": 14, "direnc": 3, "fiyat": 700},
@@ -225,6 +268,10 @@ var borc: Dictionary = {}       # babanın tefeci borcu {ana, taksit, kacirilan}
 var borc_k: RefCounted
 var tic_k: RefCounted
 var tic: Dictionary = {}          # ticaret durumu (ticaret.gd)
+var eml_k: RefCounted
+var eml: Dictionary = {}          # emlak piyasası (emlak.gd)
+var kc_k: RefCounted
+var kc: Dictionary = {}           # kaçak işler (kacak.gd)
 var akl: Dictionary = {}        # aklama durumu (aklama.gd)
 var aklama_k: RefCounted
 var ittifak: Dictionary = {}   # aile -> ittifak bitiş zamanı (rakip.gd)
@@ -262,9 +309,16 @@ var miras_k: RefCounted
 var mir: Dictionary = {}          # Dedenin Mirası durumu (miras.gd)
 var _kesir := 0.0
 var hqb := {}   # aile -> karargâh mahallesi (her yeni oyunda karışır)
+var dunya := {}   # bu oyunun rastgele dünyası: aile gücü/hırsı, karargâh binaları
+var ist := {}     # istihbarat: düşmanlar hakkında bildiklerin, adam görevleri, kayıplar (istihbarat.gd)
+var ist_k: RefCounted
+var buro := {}    # yazıhane ve uzman kadro (buro.gd)
+var buro_k: RefCounted
 
 # Her yeni oyunda aileler farklı mahallelere yerleşir: kimin nerede güçlü olduğu değişir.
 # Oyuncunun başladığı Southside sabit kalır.
+# Her yeni oyunda dünya baştan kurulur: ailelerin karargâh mahallesi ve binası, bitişik toprakları,
+# güçleri/saldırganlıkları, mahallelerin serveti ve huzuru rastgeledir. Hiçbir oyun bir öncekine benzemez.
 func _dunyayi_karistir() -> void:
 	var r := RandomNumberGenerator.new()
 	r.randomize()
@@ -272,27 +326,114 @@ func _dunyayi_karistir() -> void:
 	for id in B0:
 		if id != "southside":
 			ids.append(id)
-	for i in range(ids.size() - 1, 0, -1):
-		var j := r.randi() % (i + 1)
-		var tmp = ids[i]
-		ids[i] = ids[j]
-		ids[j] = tmp
+	_karistir(ids, r)
+	for id in bolge:
+		var b: Dictionary = bolge[id]
+		b["inf"] = {"oyuncu": b["inf"].get("oyuncu", 0.0)} if id == "southside" else {}
+		if id != "southside":
+			b["servet"] = clampi(int(b["servet"]) + [-1, 0, 0, 1][r.randi() % 4], 1, 5)
+			b["huzur"] = clampf(b["huzur"] + r.randf_range(-12.0, 12.0), 30.0, 90.0)
+			b["ilerleme"] = clampf(b["ilerleme"] + r.randf_range(-12.0, 12.0), 5.0, 70.0)
+			b["sev"] = clampf(b["sev"] + r.randf_range(-8.0, 8.0), 5.0, 60.0)
+			b["kor"] = clampf(b["kor"] + r.randf_range(-8.0, 8.0), 3.0, 50.0)
+	# karargâhlar: oyuncunun semtine ve birbirine bitişik olmasın (mümkünse)
 	hqb.clear()
-	for id in ids:
-		bolge[id]["inf"] = {}
-	for k in NPC.size():
-		hqb[NPC[k]] = ids[k]
-		bolge[ids[k]]["inf"][NPC[k]] = snappedf(r.randf_range(55.0, 70.0), 1.0)
-	for id in ids:
-		var n := 1 if bolge[id]["inf"].size() > 0 else 3
+	var sahip := {}
+	var aileler: Array = NPC.duplicate()
+	_karistir(aileler, r)
+	for f in aileler:
+		var sec := ""
+		for id in ids:
+			if sahip.has(id) or KOMSU[id].has("southside"):
+				continue
+			var yakin := false
+			for k in KOMSU[id]:
+				if sahip.has(k):
+					yakin = true
+			if not yakin:
+				sec = id
+				break
+		if sec == "":
+			for id in ids:
+				if not sahip.has(id):
+					sec = id
+					break
+		hqb[f] = sec
+		sahip[sec] = f
+	# güç ve hırs: kimi aile büyük ve sabırlı, kimi küçük ve kavgacı
+	dunya = {"guc": {}, "sal": {}, "hq_bina": {}}
+	var hedef := {}
+	for f in aileler:
+		var g := r.randf_range(0.7, 1.35)
+		dunya["guc"][f] = snappedf(g, 0.01)
+		dunya["sal"][f] = snappedf(r.randf_range(0.75, 1.3), 0.01)
+		FAK[f]["saldirgan"] = snappedf(FAK_SAL0[f] * dunya["sal"][f], 0.01)
+		hedef[f] = clampi(int(round(1.0 + g * 2.2 + r.randf_range(-0.5, 0.5))), 2, 5)
+		bolge[hqb[f]]["inf"][f] = snappedf(r.randf_range(58.0, 74.0), 1.0)
+	# topraklar sırayla, karargâhtan dışa doğru bitişik büyür
+	var buyudu := true
+	while buyudu:
+		buyudu = false
+		_karistir(aileler, r)
+		for f in aileler:
+			var benim: Array = sahip.keys().filter(func(x): return sahip[x] == f)
+			if benim.size() >= hedef[f]:
+				continue
+			var aday: Array = []
+			for id in benim:
+				for k in KOMSU[id]:
+					if k != "southside" and not sahip.has(k) and not aday.has(k):
+						aday.append(k)
+			if aday.is_empty():
+				continue
+			var k2: String = aday[r.randi() % aday.size()]
+			sahip[k2] = f
+			bolge[k2]["inf"][f] = snappedf(r.randf_range(34.0, 55.0), 1.0)
+			buyudu = true
+	# sınır sızmaları: komşu ailelerin küçük payları; sahipsiz mahallelerde dağınık çeteler
+	for id in bolge:
+		var komsu_aileler: Array = []
+		for k in KOMSU[id]:
+			if sahip.has(k) and sahip[k] != sahip.get(id, ""):
+				komsu_aileler.append(sahip[k])
+		var n := 1 if sahip.has(id) else 2 + r.randi() % 2
+		if id == "southside":
+			n = 2
 		for _q in n:
-			var f: String = NPC[r.randi() % NPC.size()]
+			var f: String = komsu_aileler[r.randi() % komsu_aileler.size()] if not komsu_aileler.is_empty() and r.randf() < 0.7 else NPC[r.randi() % NPC.size()]
 			if not bolge[id]["inf"].has(f):
-				bolge[id]["inf"][f] = snappedf(r.randf_range(8.0, 28.0), 1.0)
+				bolge[id]["inf"][f] = snappedf(r.randf_range(8.0, 26.0 if not sahip.has(id) else 20.0), 1.0)
+	# karargâh binası: mahallenin isimli binalarından rastgele biri
+	if harita:
+		for f in hqb:
+			var adaylar: Array = []
+			var yedek: Array = []
+			for i in harita.yerler.size():
+				var y: Dictionary = harita.yerler[i]
+				if y["bolge"] != hqb[f] or y["ad"] == "Home":
+					continue
+				if y["ozel"]:
+					adaylar.append(i)
+				elif not String(y["ad"]).begins_with("Dolgu"):
+					yedek.append(i)
+			var hav: Array = adaylar + yedek.slice(0, 4)
+			if not hav.is_empty():
+				dunya["hq_bina"][f] = hav[r.randi() % hav.size()]
+
+func _karistir(l: Array, r: RandomNumberGenerator) -> void:
+	for i in range(l.size() - 1, 0, -1):
+		var j := r.randi() % (i + 1)
+		var tmp = l[i]
+		l[i] = l[j]
+		l[j] = tmp
+
+# Ailenin karargâh binasının harita indeksi (-1: bilinmiyor).
+func hq_yer(f: String) -> int:
+	return int(dunya.get("hq_bina", {}).get(f, -1))
 
 func kur(h: Node3D) -> void:
 	harita = h
-	rng.seed = 20260
+	rng.randomize()   # her oyun farklı: boş dükkânlar, bağımsızlar, adaylar, olaylar
 	for id in B0:
 		var b: Dictionary = B0[id].duplicate(true)
 		b["garnizon"] = 0
@@ -324,6 +465,10 @@ func kur(h: Node3D) -> void:
 	borc_k = load("res://scripts/core/borc.gd").new(self)
 	borc = borc_k.yeni()
 	tic_k = load("res://scripts/core/ticaret.gd").new(self)
+	eml_k = load("res://scripts/core/emlak.gd").new(self)
+	eml = eml_k.yeni()
+	kc_k = load("res://scripts/core/kacak.gd").new(self)
+	kc = kc_k.yeni()
 	tic = tic_k.yeni()
 	aklama_k = load("res://scripts/core/aklama.gd").new(self)
 	akl = aklama_k.yeni()
@@ -369,6 +514,11 @@ func kur(h: Node3D) -> void:
 	gaz_k = load("res://scripts/core/gazete.gd").new(self)
 	gaz = gaz_k.yeni()
 	gaz_k.baslat()
+	ist_k = load("res://scripts/core/istihbarat.gd").new(self)
+	ist = ist_k.yeni()
+	ist_k.baslat()
+	buro_k = load("res://scripts/core/buro.gd").new(self)
+	buro = buro_k.yeni()
 
 # Karakter seçimini oyun durumuna işler: para, ev, tanınırlık, aile bağı.
 func _profil_uygula() -> void:
@@ -900,6 +1050,8 @@ func gorev_durum(a: Dictionary) -> String:
 		return "Yanında, emrine hazır"
 	if a["gorev"] == "ticaret":
 		return "Dağıtım hattında şoför (mal taşıyor)"
+	if a["gorev"] in ["op", "kayip"]:
+		return ist_k.durum_yazi(a)
 	for g in gorevler:
 		if g["adam"] != a["id"] and not (g["gorev"] == "sozlesme" and a["id"] in g.get("adamlar", [])):
 			continue
@@ -990,7 +1142,7 @@ func ilan_fiyat(i: int) -> int:
 	var taban: float = 900.0 if r["tur"] == "konut" else float(TURLER[r["tur"]]["fiyat"])
 	var sv: float = bolge[harita.yerler[i]["bolge"]]["servet"]
 	var oynak: float = 0.85 + float((i * 37) % 31) / 100.0
-	return int(round(taban * (0.5 + 0.25 * sv) * 0.6 * oynak * (0.5 if tezgah(i) else 1.0) * gaz_k.fiyat_k(i, harita.yerler[i]["bolge"])))
+	return int(round(taban * (0.5 + 0.25 * sv) * 0.6 * oynak * (0.5 if tezgah(i) else 1.0) * gaz_k.fiyat_k(i, harita.yerler[i]["bolge"]) * eml_k.endeks(harita.yerler[i]["bolge"])))
 
 # Mahalle özeti (hover bilgisi): kimin kaç işyeri var.
 func bolge_ozet(id: String) -> Dictionary:
@@ -1053,6 +1205,9 @@ func bos_edin(i: int, mod: String) -> Dictionary:
 		f = devren_fiyat(i)
 	if not harcama(f, "temiz", "Dükkân kira/satın alma"):
 		return hata("Temiz para yetmiyor (%s)." % para(f))
+	if mod == "mulk":
+		r["alis"] = f
+		eml_k.alim(harita.yerler[i]["bolge"])
 	if devren:
 		# çalışan iş yeri: kurulum beklemeden olduğu gibi devralınır
 		r["bos"] = false
@@ -1146,9 +1301,11 @@ func _bos_gun(i: int, r: Dictionary) -> void:
 func fiyat(i: int) -> int:
 	if isy[i].get("bos", false):
 		return ilan_fiyat(i)
+	var b: String = harita.yerler[i]["bolge"]
+	var k: float = (0.7 + 0.1 * float(bolge[b]["servet"])) * eml_k.endeks(b)
 	if tezgah(i):
-		return 300
-	return TURLER[isy[i]["tur"]]["fiyat"]
+		return int(round(300 * k))
+	return int(round(TURLER[isy[i]["tur"]]["fiyat"] * k))
 
 # Gidişatından türeyen yol adı (menüde seçilmez; kararlarınla belli olur).
 func yol_adi() -> String:
@@ -1266,6 +1423,8 @@ func satin_al(i: int) -> Dictionary:
 	r["haracli"] = false
 	r["birikim"] = 0.0
 	r.erase("bagimsiz")   # eski sahip devretti
+	r["alis"] = f
+	eml_k.alim(y["bolge"])
 	isl.baslat(i)
 	_nufuz(y["bolge"], 4.0)
 	kayit("%s'ı satın aldın (%s). Haftalık meşru gelir akacak." % [y["ad"], para(f)], "good")
@@ -1498,6 +1657,17 @@ func uyu() -> void:
 	_uyku_gercek = true
 	degisti.emit()
 
+# Uykuyu/beklemeyi yarıda kes (oyuncu isteğiyle). Uyunan saatlerin dinlenmesi zaten saat saat işlendi.
+func uyku_kes() -> void:
+	if uyku_hedef < 0:
+		return
+	uyku_hedef = -1
+	if _uyku_gercek:
+		kis_k.uyku_bitti()
+		kayit("Erken kalktın (%s)." % saat_yazi(), "info")
+	_uyku_gercek = false
+	degisti.emit()
+
 func uyku_bitir() -> void:
 	uyku_hedef = -1
 	if _uyku_gercek:
@@ -1527,6 +1697,7 @@ func _saat() -> void:
 	kis_k.tan_kontrol()
 	firsat_k.saat()
 	kart_k.sure_kontrol()
+	ist_k.saat()
 	if not vardiya.is_empty() and t >= vardiya["bitis"]:
 		kal("Mesai ücreti · " + str(harita.yerler[vardiya["bina"]]["ad"]))
 		temiz += vardiya["ucret"]
@@ -1550,7 +1721,7 @@ func _saat() -> void:
 # ---------- kayıt / yükleme ----------
 func durum_al() -> Dictionary:
 	return {"t": t, "temiz": temiz, "kirli": kirli, "bolge": bolge, "ofke": ofke, "ittifak": ittifak, "adamlar": adamlar, "gorevler": gorevler,
-		"isy": isy, "arama": arama, "oyuncu_silah": oyuncu_silah, "defter": defter, "sayac": _sayac, "uyeler": uyeler, "uid": _uid, "pid": _pid, "ziyaret": ziyaret, "gozlem": gozlem, "muhbir": muhbir, "ajan_sogutma": ajan_sogutma, "profil": profil, "vardiya": vardiya, "kira_borc": kira_borc, "ev": _ev, "zf": zf, "son": son, "arac": arac, "mes": mes, "borc": borc, "akl": akl, "pol": pol, "gerg": gerg, "fk": fk, "yol": yol, "kis": kis, "pazar": pazar, "isler": isler, "kara": kara, "sil": sil, "yet": yet, "aile": aile, "un": un, "nuf": nuf, "kotu": kotu, "kaz": kaz, "hqb": hqb, "koz": koz, "mir": mir, "acilis": acilis, "gaz": gaz, "firsat": firsat, "kal": kasa_def, "om": oda_mob, "gy": giysi, "tc": tic}
+		"isy": isy, "arama": arama, "oyuncu_silah": oyuncu_silah, "defter": defter, "sayac": _sayac, "uyeler": uyeler, "uid": _uid, "pid": _pid, "ziyaret": ziyaret, "gozlem": gozlem, "muhbir": muhbir, "ajan_sogutma": ajan_sogutma, "profil": profil, "vardiya": vardiya, "kira_borc": kira_borc, "ev": _ev, "zf": zf, "son": son, "arac": arac, "mes": mes, "borc": borc, "akl": akl, "pol": pol, "gerg": gerg, "fk": fk, "yol": yol, "kis": kis, "pazar": pazar, "isler": isler, "kara": kara, "sil": sil, "yet": yet, "aile": aile, "un": un, "nuf": nuf, "kotu": kotu, "kaz": kaz, "hqb": hqb, "dunya": dunya, "ist": ist, "buro": buro, "koz": koz, "mir": mir, "acilis": acilis, "gaz": gaz, "firsat": firsat, "kal": kasa_def, "om": oda_mob, "gy": giysi, "tc": tic, "eml": eml, "kc": kc}
 
 func durum_yukle(d: Dictionary) -> void:
 	_kal_kapali = true
@@ -1559,7 +1730,13 @@ func durum_yukle(d: Dictionary) -> void:
 	kirli = d["kirli"]
 	bolge = d["bolge"]
 	hqb = d.get("hqb", hqb)
+	dunya = d.get("dunya", dunya)
+	for f in dunya.get("sal", {}):
+		FAK[f]["saldirgan"] = snappedf(FAK_SAL0[f] * dunya["sal"][f], 0.01)
 	koz = d.get("koz", koz_k.yeni())
+	buro = d.get("buro", buro_k.yeni())
+	ist = d.get("ist", {})
+	var ist_yeni: bool = ist.is_empty()
 	ofke = d["ofke"]
 	adamlar.assign(d["adamlar"])
 	gorevler.assign(d["gorevler"])
@@ -1611,6 +1788,8 @@ func durum_yukle(d: Dictionary) -> void:
 	oda_mob = d.get("om", {})
 	giysi = d.get("gy", {})
 	tic = d.get("tc", tic_k.yeni())
+	eml = d.get("eml", eml_k.yeni())
+	kc = d.get("kc", kc_k.yeni())
 	_kal_kapali = false
 	firsat = d.get("firsat", firsat_k.yeni())
 	acilis = d.get("acilis", {"daire": true, "calisti": true})
@@ -1625,6 +1804,9 @@ func durum_yukle(d: Dictionary) -> void:
 	if not yet.has("p") or yet["p"].is_empty():
 		yet_k.baslat()
 	_eksikleri_tamamla()
+	if ist_yeni:
+		ist = ist_k.yeni()
+		ist_k.baslat()
 	kis_k._son_t = t
 	degisti.emit()
 
@@ -1695,6 +1877,8 @@ func _gun() -> void:
 	sabika_k.gun()
 	yol_k.gun()
 	tic_k.gun()
+	eml_k.gun()
+	kc_k.gun()
 	isl.gunluk()
 	kara_k.gun()
 	ilgi_k.gun()
@@ -1705,6 +1889,8 @@ func _gun() -> void:
 	kaz_k.gun()
 	nuf_k.gun()
 	sil_k.gun()
+	ist_k.gun()
+	buro_k.gun()
 	for i in isy:
 		var r: Dictionary = isy[i]
 		if r.get("bos", false):
@@ -1714,7 +1900,9 @@ func _gun() -> void:
 		if r["sahip"]:
 			if r.get("kira_mi", false):
 				_kira_gun(i, r)
-			yasal(w * 1.5 / 7.0 * isl.carpan(i) * yol_k.yasal_carpan() * tic_k.gelir_carpan(i) * maxf(0.3, 1.0 + aile_k.etki("gelir_mesru")), "İşletme geliri · " + str(harita.yerler[i]["ad"]))
+			if r.has("kiraci") or r.has("yazihane"):
+				continue
+			buro_k.gelir_birak(i, w * 1.5 / 7.0 * isl.carpan(i) * eml_k.gelir_k(i) * yol_k.yasal_carpan() * tic_k.gelir_carpan(i) * maxf(0.3, 1.0 + aile_k.etki("gelir_mesru")), "İşletme geliri · " + str(harita.yerler[i]["ad"]))
 			continue
 		if not r["haracli"]:
 			continue
@@ -1804,6 +1992,7 @@ func _ilan_ay() -> void:
 
 func _ay() -> void:
 	isl.ay()
+	eml_k.ay()
 	kara_k.ay()
 	meslek.ay()
 	aklama_k.ay()

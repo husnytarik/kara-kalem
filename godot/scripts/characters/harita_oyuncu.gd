@@ -93,6 +93,9 @@ func cik() -> void:
 	iceride = -1
 	visible = true
 
+func vardi() -> bool:
+	return _yol.is_empty()
+
 func git(hedef: Vector3) -> bool:
 	if kilitli:
 		return false

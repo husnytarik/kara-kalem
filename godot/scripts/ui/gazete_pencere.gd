@@ -207,21 +207,24 @@ func _ilanlar() -> void:
 	var M: Dictionary = oyun.mes
 	for ad in K.ilanlar():
 		var aj: String = ad["j"]
+		var ak: int = int(ad.get("k", 0))
 		var k2: Dictionary = K.kabul(aj, ad["bolge"])
-		var mu: int = int(round(K.maas_gun(aj, ad["bolge"]) * ad["carpan"] * K.donem_carpan(aj)))
+		var eks: Array = K.eksikler(aj, ak)
+		var mu: int = int(round(K.maas_gun(aj, ad["bolge"]) * K.kademe(aj, ak)["x"] * ad["carpan"] * K.donem_carpan(aj)))
 		var h := HBoxContainer.new()
 		_icerik.add_child(h)
-		var lb := _l(h, "%s · %s (%s) · mesai ~%s" % [K.MESLEKLER[aj]["ad"], oyun.harita.yerler[ad["bina"]]["ad"], oyun.harita.bolgeler[ad["bolge"]]["ad"], oyun.para(mu)], 14)
+		var lb := _l(h, "%s (%s) · %s (%s) · mesai ~%s" % [K.kademe_ad(aj, ak), K.MESLEKLER[aj]["ad"], oyun.harita.yerler[ad["bina"]]["ad"], oyun.harita.bolgeler[ad["bolge"]]["ad"], oyun.para(mu)], 14)
 		lb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		_b(h, "Başvur (%d/%d)" % [k2["puan"], k2["esik"]], func():
-			_basvur(ad), not M["is"].is_empty())
+		_b(h, ("Başvur (%d/%d)" % [k2["puan"], k2["esik"]]) if eks.is_empty() else "Şartlar tutmuyor", func():
+			_basvur(ad), not M["is"].is_empty() or not eks.is_empty())
+		_l(_icerik, "   Aranan: %s%s" % [K.sartlar_yazi(aj, ak), ("  ·  Eksik: " + ", ".join(eks)) if not eks.is_empty() else ""], 12, SOLUK)
 	if K.ilanlar().is_empty():
 		_l(_icerik, "Bu hafta ilan yok.", 14)
 
 # Sonuç ilan panosunun üstünde yazar; iş yerine gitmek oyuncuya kalır (J).
 func _basvur(ad: Dictionary) -> void:
 	var K: RefCounted = oyun.meslek
-	var r: Dictionary = K.is_gir(ad["j"], ad["bolge"], ad["bina"], ad["carpan"])
+	var r: Dictionary = K.is_gir(ad["j"], ad["bolge"], ad["bina"], ad["carpan"], int(ad.get("k", 0)))
 	if not r["ok"]:
 		_sonuc = r["msg"]
 	else:
