@@ -183,7 +183,7 @@ func ilan_uret() -> Array:
 	var g: int = oyun.tarih()["gun"]
 	var _ilan: Array = []
 	var rng := RandomNumberGenerator.new()
-	rng.seed = g * 7919 + 13
+	rng.seed = g * 7919 + 13 + oyun.tohum
 	var adaylar: Array = []
 	for i in oyun.isy:
 		var r: Dictionary = oyun.isy[i]

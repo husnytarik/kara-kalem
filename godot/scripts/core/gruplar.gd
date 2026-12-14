@@ -40,7 +40,7 @@ func kur(h: Node3D, o: Node, p: Node3D) -> void:
 	harita = h
 	oyun = o
 	oyuncu = p
-	rng.seed = 777
+	rng.seed = 777 + oyun.tohum
 	for id in harita.bolgeler:
 		_polis_ekle(id)
 		for _b in 2:
@@ -170,22 +170,35 @@ func _sakin_ekle(sk: Dictionary) -> void:
 	g["yer"] = ""
 	g["sakin_durum"] = "Evinde"
 	g["hiz"] = HIZ["sivil"] * rng.randf_range(0.85, 1.1)
-	var yerler: Array = _bolge_yerleri(sk["bolge"])
-	g["ev_pos"] = harita.yerler[yerler[absi(hash(sk["ad"])) % yerler.size()]]["pos"]
 	(g["dugum"] as Node3D).visible = false
 
-# Rutindeki bina adının, sakinin mahallesindeki ilk eşleşen binası (yoksa rastgele mahalle yeri).
+# Rutindeki bina adının sakinin mahallesindeki eşleşen binası (birkaç şube varsa oyuna göre biri; yoksa rastgele mahalle yeri).
 func _sakin_hedef(g: Dictionary, bina: String) -> Vector3:
 	var yerler: Array = _bolge_yerleri(g["ev"])
+	var esler: Array = []
 	if bina != "*":
 		for i in yerler:
 			if String(harita.yerler[i]["ad"]).begins_with(bina):
-				return harita.yerler[i]["pos"]
+				esler.append(i)
+		if not esler.is_empty():   # aynı adlı birkaç şube varsa hangisinde çalıştığı oyundan oyuna değişir
+			return harita.yerler[esler[absi(hash("%s|%s|%d" % [g["ad"], bina, oyun.tohum])) % esler.size()]]["pos"]
 	return harita.yerler[yerler[rng.randi() % yerler.size()]]["pos"]
+
+# Sakinin evi oyuna özel tohumla seçilir (kayıttan yüklenince de aynı kalır).
+func _sakin_ev(g: Dictionary) -> Vector3:
+	var yerler: Array = _bolge_yerleri(g["ev"])
+	var h: int = absi(hash(g["ad"] if oyun.tohum == 0 else "%s|ev|%d" % [g["ad"], oyun.tohum]))
+	return harita.yerler[yerler[h % yerler.size()]]["pos"]
+
+# Her oyunda isimli sakinlerin yaklaşık dörtte biri şehirde yok (gizli olanlar hep var).
+func _sakin_yok(g: Dictionary) -> bool:
+	if oyun.tohum == 0 or Sakinler.GIZLI.has(g["sakin"]):
+		return false
+	return absi(hash("%s|yok|%d" % [g["ad"], oyun.tohum])) % 4 == 0
 
 func _sakin_plan(g: Dictionary) -> void:
 	var saat: float = fmod(float(oyun.t), float(oyun.DAY)) / 60.0
-	var a: Dictionary = Sakinler.aralik(g["sakin"], saat)
+	var a: Dictionary = {} if _sakin_yok(g) else Sakinler.aralik(g["sakin"], saat)
 	var dn: Node3D = g["dugum"]
 	if a.is_empty():
 		if not g["evde"]:
@@ -197,7 +210,7 @@ func _sakin_plan(g: Dictionary) -> void:
 		return
 	if g["evde"]:
 		g["evde"] = false
-		g["pos"] = g["ev_pos"]
+		g["pos"] = _sakin_ev(g)
 		dn.visible = true
 	if g["sakin"].has("fisilti") and (g["pos"] as Vector3).distance_to(oyuncu.global_position) < 8.0:
 		var gun: int = int(oyun.t / oyun.DAY)
@@ -389,7 +402,7 @@ func _kisileri_yenile(g: Dictionary) -> void:
 		# isimli sakin adına göre; sivil kalabalıkta üçte bir kadın; polis ve ekipler erkek
 		var kadin: bool = Sakin.kadin_mi(g["ad"]) if g.has("sakin") else (g["tur"] == "sivil" and (int(g["id"]) + k) % 3 == 0)
 		var m: Node3D = Sakin.olustur("k" if kadin else "e")
-		m.giydir(Stil.kadin_kilik(harita.bolge_at(g["pos"])) if kadin else _kilik(g))
+		m.giydir(_sakin_kilik(g, kadin) if g.has("sakin") else (Stil.kadin_kilik(harita.bolge_at(g["pos"])) if kadin else _kilik(g)))
 		m.yone_don = true
 		m.set_meta("kisi", true)
 		var a := TAU * k / maxf(goster, 1.0)
@@ -400,6 +413,21 @@ func _kisileri_yenile(g: Dictionary) -> void:
 	g["gorunen"] = g["kisi"]
 
 # Sivil mahallesinin kılığında; polis üniforma rengiyle; ekipler kendi renginin koyusunda takım elbiseyle.
+# İsimli sakin hep aynı kılıkta; portresi de bu kılıkla çekilir (portre_cizer.bilinen).
+func _sakin_kilik(g: Dictionary, kadin: bool) -> Dictionary:
+	var PC := preload("res://scripts/ui/portre_cizer.gd")
+	var ad: String = g["ad"]
+	if not PC.bilinen.has(ad):
+		var Sk := preload("res://scripts/characters/sakin.gd")
+		seed(hash("kilik|" + ad))
+		var k: Dictionary = Stil.kadin_kilik(harita.bolge_at(g["pos"])) if kadin else Stil.kilik(harita.bolge_at(g["pos"]))
+		k["ten"] = Sk.TENLER[randi() % Sk.TENLER.size()]
+		k["sac_renk" if kadin else "sac"] = Sk.SACLAR[randi() % Sk.SACLAR.size()]
+		k["boy"] = randf_range(0.95, 1.04)
+		randomize()
+		PC.bilinen[ad] = {"kilik": k, "cins": "k" if kadin else "e"}
+	return PC.bilinen[ad]["kilik"]
+
 func _kilik(g: Dictionary) -> Dictionary:
 	var p: Vector3 = g["pos"]
 	var k: Dictionary = Stil.kilik(harita.bolge_at(p))

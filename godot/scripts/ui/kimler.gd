@@ -10,7 +10,7 @@ class Portre extends Control:
 		var s: Vector2 = size
 		draw_rect(Rect2(Vector2.ZERO, s), renk.darkened(0.55))
 		if tex != null:
-			draw_texture_rect(tex, Rect2(Vector2.ZERO, s), false)
+			preload("res://scripts/ui/portre.gd").ciz_kirp(self, tex, s)
 			return
 		draw_circle(Vector2(s.x * 0.5, s.y * 0.38), s.x * 0.2, renk.lightened(0.25))
 		draw_circle(Vector2(s.x * 0.5, s.y * 1.02), s.x * 0.42, renk)
@@ -22,6 +22,11 @@ static func _portre(ad: String, renk: Color, boyut: float) -> Control:
 	var yol := "res://assets/ui/portre/%s.png" % ad
 	if ResourceLoader.exists(yol):
 		p.tex = load(yol)
+	else:
+		load("res://scripts/ui/portre_cizer.gd").iste(ad, func(t: Texture2D) -> void:
+			if is_instance_valid(p):
+				p.tex = t
+				p.queue_redraw())
 	p.custom_minimum_size = Vector2(boyut, boyut)
 	return p
 

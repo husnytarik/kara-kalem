@@ -431,9 +431,12 @@ func _karistir(l: Array, r: RandomNumberGenerator) -> void:
 func hq_yer(f: String) -> int:
 	return int(dunya.get("hq_bina", {}).get(f, -1))
 
+var tohum := 0
+
 func kur(h: Node3D) -> void:
 	harita = h
 	rng.randomize()   # her oyun farklı: boş dükkânlar, bağımsızlar, adaylar, olaylar
+	tohum = rng.randi() & 0x3fffffff   # oyuna özel tohum: esnaf adları, sakinlerin evleri/işleri, ilanlar (kayıtla saklanır)
 	for id in B0:
 		var b: Dictionary = B0[id].duplicate(true)
 		b["garnizon"] = 0
@@ -1107,7 +1110,7 @@ func esnaf_ad(i: int) -> String:
 	var st: Dictionary = preload("res://scripts/core/mahalle_stil.gd").al(harita.yerler[i]["bolge"])
 	var adlar: Array = st["ad"] if not (st["ad"] as Array).is_empty() else ["Tom", "Frank", "Sal", "Joe", "Sam", "Max", "Ray", "Walt", "Mary", "Rose", "Ida", "Edna"]
 	var soylar: Array = st["soy"] if not (st["soy"] as Array).is_empty() else ["Moran", "Rossi", "Cohen", "Walsh", "Novak", "Keller", "Byrne", "Hayes", "Doyle", "Grady"]
-	var h: int = absi(hash("esnaf%d" % i))
+	var h: int = absi(hash("esnaf%d" % i if tohum == 0 else "esnaf%d_%d" % [i, tohum]))
 	r["esnaf"] = "%s %s" % [adlar[h % adlar.size()], soylar[(h / 97) % soylar.size()]]
 	return r["esnaf"]
 
@@ -1721,7 +1724,7 @@ func _saat() -> void:
 # ---------- kayıt / yükleme ----------
 func durum_al() -> Dictionary:
 	return {"t": t, "temiz": temiz, "kirli": kirli, "bolge": bolge, "ofke": ofke, "ittifak": ittifak, "adamlar": adamlar, "gorevler": gorevler,
-		"isy": isy, "arama": arama, "oyuncu_silah": oyuncu_silah, "defter": defter, "sayac": _sayac, "uyeler": uyeler, "uid": _uid, "pid": _pid, "ziyaret": ziyaret, "gozlem": gozlem, "muhbir": muhbir, "ajan_sogutma": ajan_sogutma, "profil": profil, "vardiya": vardiya, "kira_borc": kira_borc, "ev": _ev, "zf": zf, "son": son, "arac": arac, "mes": mes, "borc": borc, "akl": akl, "pol": pol, "gerg": gerg, "fk": fk, "yol": yol, "kis": kis, "pazar": pazar, "isler": isler, "kara": kara, "sil": sil, "yet": yet, "aile": aile, "un": un, "nuf": nuf, "kotu": kotu, "kaz": kaz, "hqb": hqb, "dunya": dunya, "ist": ist, "buro": buro, "koz": koz, "mir": mir, "acilis": acilis, "gaz": gaz, "firsat": firsat, "kal": kasa_def, "om": oda_mob, "gy": giysi, "tc": tic, "eml": eml, "kc": kc}
+		"isy": isy, "arama": arama, "oyuncu_silah": oyuncu_silah, "defter": defter, "sayac": _sayac, "uyeler": uyeler, "uid": _uid, "pid": _pid, "ziyaret": ziyaret, "gozlem": gozlem, "muhbir": muhbir, "ajan_sogutma": ajan_sogutma, "profil": profil, "vardiya": vardiya, "kira_borc": kira_borc, "ev": _ev, "zf": zf, "son": son, "arac": arac, "mes": mes, "borc": borc, "akl": akl, "pol": pol, "gerg": gerg, "fk": fk, "yol": yol, "kis": kis, "pazar": pazar, "isler": isler, "kara": kara, "sil": sil, "yet": yet, "aile": aile, "un": un, "nuf": nuf, "kotu": kotu, "kaz": kaz, "hqb": hqb, "dunya": dunya, "ist": ist, "buro": buro, "koz": koz, "mir": mir, "acilis": acilis, "gaz": gaz, "firsat": firsat, "kal": kasa_def, "om": oda_mob, "gy": giysi, "tc": tic, "eml": eml, "kc": kc, "tohum": tohum}
 
 func durum_yukle(d: Dictionary) -> void:
 	_kal_kapali = true
@@ -1761,6 +1764,7 @@ func durum_yukle(d: Dictionary) -> void:
 	vardiya = d.get("vardiya", {})
 	kira_borc = d.get("kira_borc", 0.0)
 	_ev = d.get("ev", _ev)
+	tohum = int(d.get("tohum", 0))   # eski kayıtlar 0: eski sabit düzen
 	zf = d.get("zf", {"kampanya": 0.0, "durust_ay": 0, "hakim_ay": 0})
 	son = d.get("son", {})
 	arac = d.get("arac", {"tip": "", "yakit": 0.0, "kullan": false, "ariza": 0, "yol": 0.0})

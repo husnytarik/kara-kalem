@@ -5,6 +5,7 @@ extends CanvasLayer
 
 const Tema := preload("res://scripts/ui/tema.gd")
 const Portre := preload("res://scripts/ui/portre.gd")
+const PortreCizer := preload("res://scripts/ui/portre_cizer.gd")
 const CepSaati := preload("res://scripts/ui/cep_saati.gd")
 const Pie := preload("res://scripts/ui/pie_menu.gd")
 const RENK := {
@@ -73,6 +74,7 @@ const YAKIN := 16.0          # bir binayla/grupla işlem için gereken en büyü
 
 func kur(o: Node, s: Node) -> void:
 	oyun = o
+	PortreCizer.oyun = o
 	sokak = s
 	_ust_cubuk()
 	Yukleme.nefes()
@@ -291,8 +293,10 @@ func _bar(ebeveyn: Node, ad: String, deger: float, renk: Color, yazi: String = "
 func _portre(ebeveyn: Node, ad: String, boy: Vector2 = Vector2(56, 64)) -> Control:
 	var p := Portre.new()
 	p.custom_minimum_size = boy
+	p.size_flags_vertical = Control.SIZE_SHRINK_BEGIN   # kart uzasa da portre kadrajı bozulmasın
 	p.renk = Color.from_hsv(float(ad.hash() % 360) / 360.0, 0.35, 0.65)
 	ebeveyn.add_child(p)
+	p.yukle(ad)
 	return p
 
 # Panel başlığı: altın serif başlık + altında ince çizgi.

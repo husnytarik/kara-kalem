@@ -44,7 +44,7 @@ var rng := RandomNumberGenerator.new()
 
 func _init(o: Node) -> void:
 	oyun = o
-	rng.seed = 4417
+	rng.randomize()
 
 func _a() -> Dictionary:
 	return oyun.aile

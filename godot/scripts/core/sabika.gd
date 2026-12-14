@@ -17,7 +17,7 @@ var rng := RandomNumberGenerator.new()
 
 func _init(oyun: Node) -> void:
 	o = oyun
-	rng.seed = 7741
+	rng.randomize()
 
 # Yeni adayın geçmişini üretir (adam sözlüğüne yazar).
 func uret(a: Dictionary) -> void:

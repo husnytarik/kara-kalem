@@ -1,8 +1,22 @@
 extends Control
-# Kod ile çizilen silüet portre (fötr şapkalı adam). Resim gelene kadar yer tutar; renk ile çeşitlenir.
+# Portre: karakter modelinden çekilen resim (portre_cizer.gd). Resim gelene kadar kodla çizilen silüet yer tutar.
 
 var renk := Color("6b5a43")
 var kadin := false
+var tex: Texture2D
+
+func yukle(ad: String) -> void:
+	load("res://scripts/ui/portre_cizer.gd").iste(ad, func(t: Texture2D) -> void:
+		if is_instance_valid(self):
+			tex = t
+			queue_redraw())
+
+# Resmi kutuyu dolduracak şekilde ortadan kırpar.
+static func ciz_kirp(c: CanvasItem, t: Texture2D, s: Vector2) -> void:
+	var ts := t.get_size()
+	var k := maxf(s.x / ts.x, s.y / ts.y)
+	var bolge := Rect2((ts - s / k) * Vector2(0.5, 0.0), s / k)
+	c.draw_texture_rect_region(t, Rect2(Vector2.ZERO, s), bolge)
 
 func _init() -> void:
 	custom_minimum_size = Vector2(56, 64)
@@ -12,6 +26,10 @@ func _draw() -> void:
 	var w := size.x
 	var h := size.y
 	draw_rect(Rect2(0, 0, w, h), Color(0.07, 0.05, 0.035))
+	if tex != null:
+		ciz_kirp(self, tex, size)
+		draw_rect(Rect2(0, 0, w, h), Color(0.4, 0.29, 0.15), false, 2.0)
+		return
 	draw_rect(Rect2(0, 0, w, h), Color(0.4, 0.29, 0.15), false, 2.0)
 	var ten := renk.lerp(Color("c9a679"), 0.6)
 	var palto := renk.darkened(0.35)

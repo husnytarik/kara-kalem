@@ -42,7 +42,7 @@ var rng := RandomNumberGenerator.new()
 
 func _init(oyun: Node) -> void:
 	o = oyun
-	rng.seed = 1933
+	rng.randomize()
 
 static func yeni() -> Dictionary:
 	return {"stok": {"banyo": 0, "yerli": 0, "kanada": 0}, "fiyat": {"banyo": 2.2, "yerli": 4.5, "kanada": 10.0},

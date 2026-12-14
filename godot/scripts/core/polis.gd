@@ -29,7 +29,7 @@ var _asama := 0
 
 func _init(o: Node) -> void:
 	oyun = o
-	rng.seed = 9113
+	rng.randomize()
 
 static func yeni() -> Dictionary:
 	return {"kurulu": false, "gizli": false, "hacim": 0, "stok": 0.0, "saklanma": 0, "iz": 0.0, "p": 0.0,
